@@ -52,6 +52,7 @@ for c in B.CAUSE_NAMES:
 for s, spec in B.SYMPTOMS.items():
     edges += [(p, s, "solid") for p in spec["parents"]]
 edges += [(p, "Outcome", "solid") for p in B.OUTCOME["parents"]]
+edges += [(B.DIRECT, "Outcome", "solid")]
 edges += [("Outcome", "Utility", "solid"), ("Decision", "Utility", "solid")]
 edges += [(k, "Decision", "solid") for k in B.CONTEXT]
 fixed = {k.split("@")[0] for a in ("Rewrite", "Search", "Clarify", "Decompose") for k in B.HANDSET_EFFECTS[a]} \
