@@ -3,12 +3,14 @@ Bayesian Epistemic Routing - v3 (online)
 ========================================
 A causal, decision-theoretic Bayesian network for routing questions in a RAG system.
 
-    9 CAUSES (hidden)  ->  22 SYMPTOMS (measured)          "what is wrong, and how do we see it"
-    7 of the CAUSES      ->  OUTCOME {Correct, Abstain, Wrong}   "what happens if we answer now"
+    5 CAUSES (hidden)  ->  19 SYMPTOMS (measured)          "what is wrong, and how do we see it"
+    all 5 CAUSES         ->  OUTCOME {Correct, Abstain, Wrong}   "what happens if we answer now"
     DECISION (6 actions) intervenes on the causes, then OUTCOME -> UTILITY   "what should we do"
     3 CONTEXT nodes (history, clarify rounds, search rounds) shape what each action can fix
 
-    35 chance nodes (built in pgmpy) + Decision + Utility = 37 nodes.
+    28 chance nodes (built in pgmpy) + Decision + Utility = 30 nodes.
+    One cause per action that fixes it (Ambiguity->Clarify, ContextDependence->Rewrite,
+    ReasoningLoad->Decompose, EvidenceGap->Search; ParametricGap decides whether a retrieval miss matters).
 
 Direction of the arrows: CAUSE -> SYMPTOM. Ambiguity *causes* tied reranker scores; a short
 query does not cause ambiguity. Consequences:
@@ -39,40 +41,28 @@ import numpy as np
 LH = ["Low", "High"]
 
 CAUSES = {
-    # roots: prior P(High)
-    "ReferentAmbiguity":   {"prior": 0.12, "fix": "Clarify (which one?)",
-                            "desc": "the name refers to several things ('What genre is Pulse?')",
-                            "weak_label": "the question's name is shared by 2+ KB/Wikipedia pages (AmbigDocs, AmbigQA)"},
-    "ConstraintAmbiguity": {"prior": 0.06, "fix": "Clarify (which time / version / place?)",
-                            "desc": "the entity is clear but the answer depends on an unstated time/place/scope",
-                            "weak_label": "AmbigQA multi-answer questions, SituatedQA"},
-    "ContextDependence":   {"prior": 0.12, "fix": "Rewrite from history, else Clarify",
-                            "desc": "the question cannot stand alone ('Where did she go?')",
-                            "weak_label": "QReCC / TopiOCQA turn whose gold rewrite differs from the raw question"},
-    "ParametricGap":       {"prior": 0.40, "fix": "(decides whether bad evidence matters)",
-                            "desc": "the LLM does not know the answer without context",
-                            "weak_label": "closed-book run of the LLM is wrong"},
-    "ReasoningLoad":       {"prior": 0.15, "fix": "Decompose",
-                            "desc": "needs 2+ facts: bridge / comparison / composition",
-                            "weak_label": "MuSiQue hops >= 2, 2WikiMultiHopQA type"},
-    "TemporalMismatch":    {"prior": 0.06, "fix": "Search (fresh web results)",
-                            "desc": "the true answer changed; KB or model is out of date",
-                            "weak_label": "FreshQA fast-changing questions"},
-    # caused by other causes: noisy-OR (leak + one strength per parent)
-    "EvidenceGap":         {"noisy_or": {"leak": 0.20, "ReferentAmbiguity": 0.30, "ConstraintAmbiguity": 0.25,
-                                         "ContextDependence": 0.45, "ReasoningLoad": 0.35},
-                            "fix": "Search (deeper / full pages)",
-                            "desc": "the retrieved passages do not contain the answer",
-                            "weak_label": "no gold answer string / alias in the top-k passages"},
-    "ContextMismatch":     {"noisy_or": {"leak": 0.05, "ReferentAmbiguity": 0.40, "ContextDependence": 0.20},
-                            "fix": "Search with entity + type ('Belly film')",
-                            "desc": "passages look relevant but are about a same-name, different entity",
-                            "weak_label": "top passage's page shares the name but is not the gold page"},
-    "EvidenceConflict":    {"noisy_or": {"leak": 0.05, "ContextMismatch": 0.45, "TemporalMismatch": 0.45},
-                            "fix": "Search for more support, or hedge",
-                            "desc": "passages disagree with each other or with the model's memory",
-                            "weak_label": "ClashEval perturbed passages; gold answer in context but model still wrong"},
+    # roots: prior P(High). One cause per action that fixes it; every cause has a weak label in our data.
+    "Ambiguity":         {"prior": 0.15, "fix": "Clarify (which one? which time / version / place?)",
+                          "desc": "the question has several valid readings ('What genre is Pulse?', 'current minister')",
+                          "weak_label": "AmbigQA: multipleQAs = 1, singleAnswer = 0"},
+    "ContextDependence": {"prior": 0.12, "fix": "Rewrite from history, else Clarify",
+                          "desc": "the question cannot stand alone ('Where did she go?')",
+                          "weak_label": "QReCC turn whose gold rewrite differs from the raw question"},
+    "ParametricGap":     {"prior": 0.40, "fix": "(decides whether bad evidence matters: Serve vs Search vs Abstain)",
+                          "desc": "the LLM does not know the answer without context",
+                          "weak_label": "closed-book run of the LLM is wrong"},
+    "ReasoningLoad":     {"prior": 0.15, "fix": "Decompose",
+                          "desc": "needs 2+ facts: bridge / comparison / composition",
+                          "weak_label": "MuSiQue / 2WikiMultihopQA = 1, PopQA / QReCC = 0"},
+    # caused by the question-side causes: noisy-OR (leak + one strength per parent)
+    "EvidenceGap":       {"noisy_or": {"leak": 0.25, "Ambiguity": 0.35, "ContextDependence": 0.45,
+                                       "ReasoningLoad": 0.35},
+                          "fix": "Search",
+                          "desc": "the retrieved passages do not contain the answer (incl. passages about a same-name entity)",
+                          "weak_label": "no gold answer string / alias in the top-k passages"},
 }
+# Removed from the 9-cause design (see README): ContextMismatch merged into EvidenceGap (same fix: search),
+# TemporalMismatch and EvidenceConflict dropped (no labels in our datasets, rare in Wikipedia retrieval).
 CAUSE_NAMES = list(CAUSES)          # topological order (roots first)
 ROOTS = [c for c in CAUSE_NAMES if "prior" in CAUSES[c]]
 
@@ -96,23 +86,17 @@ CONTEXT = {
 SYMPTOMS = {
     # ---------------- tier 0: the question text (+ history) ----------------
     "NameCollision": {
-        "tier": 0, "parents": ["ReferentAmbiguity"], "states": ["Unique", "Few", "Many"],
+        "tier": 0, "parents": ["Ambiguity"], "states": ["Unique", "Few", "Many"],
         "measure": "Wikipedia/KB pages sharing the question entity's base name (strip '(film)' etc.): 1 / 2-3 / 4+",
         "cpt": {("Low",): [.80, .15, .05], ("High",): [.10, .45, .45]}},
     "Disambiguator": {
-        "tier": 0, "parents": ["ReferentAmbiguity"], "states": ["Present", "Absent"],
+        "tier": 0, "parents": ["Ambiguity"], "states": ["Present", "Absent"],
         "measure": "query carries a type word or year next to the entity ('the film', '(1999)', 'the band')",
         "cpt": {("Low",): [.35, .65], ("High",): [.05, .95]}},
     "TemporalAnchoring": {
-        "tier": 0, "parents": ["ConstraintAmbiguity", "TemporalMismatch"],
-        "states": ["Stable", "VolatileAnchored", "VolatileUnanchored"],
+        "tier": 0, "parents": ["Ambiguity"], "states": ["Stable", "VolatileAnchored", "VolatileUnanchored"],
         "measure": "relation changes over time (CEO, population, champion, record)? if so, is a time given?",
-        "cpt": {("Low", "Low"): [.85, .10, .05], ("Low", "High"): [.30, .45, .25],
-                ("High", "Low"): [.40, .05, .55], ("High", "High"): [.10, .10, .80]}},
-    "TimeWords": {
-        "tier": 0, "parents": ["TemporalMismatch"], "states": ["Absent", "Present"],
-        "measure": "'current', 'latest', 'now', 'this year', or a year >= the model's knowledge cut-off",
-        "cpt": {("Low",): [.97, .03], ("High",): [.40, .60]}},
+        "cpt": {("Low",): [.85, .10, .05], ("High",): [.40, .10, .50]}},
     "ResidualReferences": {
         "tier": 0, "parents": ["ContextDependence"], "states": ["None", "One", "Several"],
         "measure": "pronouns / ellipsis still unresolved inside the question itself",
@@ -127,29 +111,27 @@ SYMPTOMS = {
         "cpt": {("Low",): [.92, .06, .02], ("High",): [.15, .50, .35]}},
     # ---------------- tier 1: retrieval (hybrid BM25 + dense, top 50 reranked) ----------------
     "RerankerLogit": {
-        "tier": 1, "parents": ["EvidenceGap", "ContextMismatch"],
-        "states": ["VeryHigh", "High", "Mid", "Low"],
+        "tier": 1, "parents": ["EvidenceGap"], "states": ["VeryHigh", "High", "Mid", "Low"],
         "measure": "top-1 RAW cross-encoder logit: > 6 / 2..6 / -2..2 / < -2 (ms-marco-MiniLM scale; re-learn)",
-        "cpt": {("Low", "Low"): [.55, .30, .10, .05], ("Low", "High"): [.40, .35, .17, .08],
-                ("High", "Low"): [.05, .15, .30, .50], ("High", "High"): [.20, .35, .27, .18]}},
+        "cpt": {("Low",): [.50, .32, .12, .06], ("High",): [.10, .22, .30, .38]}},
     "RerankMargin": {
-        "tier": 1, "parents": ["ReferentAmbiguity", "ContextMismatch"], "states": ["Clear", "Narrow", "Tied"],
+        "tier": 1, "parents": ["Ambiguity", "EvidenceGap"], "states": ["Clear", "Narrow", "Tied"],
         "measure": "top-1 logit minus best logit from a DIFFERENT page: > 3 / 1..3 / < 1",
-        "cpt": {("Low", "Low"): [.60, .28, .12], ("Low", "High"): [.25, .35, .40],
-                ("High", "Low"): [.20, .35, .45], ("High", "High"): [.10, .30, .60]}},
+        "cpt": {("Low", "Low"): [.60, .28, .12], ("Low", "High"): [.30, .35, .35],
+                ("High", "Low"): [.25, .35, .40], ("High", "High"): [.10, .30, .60]}},
     "TitleDiversity": {
-        "tier": 1, "parents": ["ReferentAmbiguity", "ContextMismatch"], "states": ["One", "Two", "ThreePlus"],
+        "tier": 1, "parents": ["Ambiguity", "EvidenceGap"], "states": ["One", "Two", "ThreePlus"],
         "measure": "distinct pages among passages within 2 logits of the top passage",
-        "cpt": {("Low", "Low"): [.65, .25, .10], ("Low", "High"): [.30, .40, .30],
-                ("High", "Low"): [.20, .35, .45], ("High", "High"): [.10, .30, .60]}},
+        "cpt": {("Low", "Low"): [.65, .25, .10], ("Low", "High"): [.35, .35, .30],
+                ("High", "Low"): [.25, .35, .40], ("High", "High"): [.10, .30, .60]}},
     "EntityCoverage": {
         "tier": 1, "parents": ["EvidenceGap"], "states": ["Full", "Partial", "None"],
         "measure": "share of question entities found (fuzzy) in the top-3 passages: all / some / none",
         "cpt": {("Low",): [.80, .15, .05], ("High",): [.30, .35, .35]}},
     "SubjectTypeMatch": {
-        "tier": 1, "parents": ["ContextMismatch"], "states": ["Match", "Unknown", "Mismatch"],
+        "tier": 1, "parents": ["EvidenceGap"], "states": ["Match", "Unknown", "Mismatch"],
         "measure": "type implied by the relation (screenwriter -> film) vs the top page's type (title/first sentence/Wikidata)",
-        "cpt": {("Low",): [.70, .25, .05], ("High",): [.12, .28, .60]}},
+        "cpt": {("Low",): [.65, .28, .07], ("High",): [.30, .30, .40]}},
     "AnswerTypePresence": {
         "tier": 1, "parents": ["EvidenceGap"], "states": ["Present", "Absent"],
         "measure": "expected answer type (who->PERSON, when->DATE, where->GPE/LOC, how many->CARDINAL) in top-3 NER",
@@ -160,22 +142,15 @@ SYMPTOMS = {
         "cpt": {("Low", "Low"): [.70, .20, .10], ("Low", "High"): [.35, .35, .30],
                 ("High", "Low"): [.08, .22, .70], ("High", "High"): [.05, .20, .75]}},
     "CandidateAgreement": {
-        "tier": 1, "parents": ["EvidenceConflict"], "states": ["Agree", "Single", "Disagree"],
+        "tier": 1, "parents": ["Ambiguity", "EvidenceGap"], "states": ["Agree", "Single", "Disagree"],
         "measure": "extractive answers from the top-3 passages: same / only one passage answers / different",
-        "cpt": {("Low",): [.55, .40, .05], ("High",): [.10, .35, .55]}},
+        "cpt": {("Low", "Low"): [.55, .40, .05], ("Low", "High"): [.20, .55, .25],
+                ("High", "Low"): [.15, .35, .50], ("High", "High"): [.10, .40, .50]}},
     "SupportSpread": {
         "tier": 1, "parents": ["ReasoningLoad"], "states": ["Concentrated", "Spread"],
         "measure": "question entities split across different pages and no single passage covers them all",
         "cpt": {("Low",): [.85, .15], ("High",): [.30, .70]}},
-    "EvidenceAge": {
-        "tier": 1, "parents": ["TemporalMismatch"], "states": ["Fresh", "Stale"],
-        "measure": "newest supporting passage's date (page revision / article date) within 90 days?",
-        "cpt": {("Low",): [.70, .30], ("High",): [.25, .75]}},
     # ---------------- tier 2: one LLM prefill, no generation ----------------
-    "EntityFamiliarity": {
-        "tier": 2, "parents": ["ParametricGap"], "states": ["Familiar", "Vague", "Unfamiliar"],
-        "measure": "mean token log-prob of the entity name in 'Here is a fact about <entity>:' (terciles, learned)",
-        "cpt": {("Low",): [.65, .28, .07], ("High",): [.10, .35, .55]}},
     "ClosedBookConfidence": {
         "tier": 2, "parents": ["ParametricGap"], "states": ["Confident", "Unsure", "IDK"],
         "measure": "P(first token starts 'I don't know') prefilling the bare question: < .1 / .1-.5 / > .5",
@@ -187,10 +162,10 @@ SYMPTOMS = {
                 ("High", "Low"): [.45, .30, .25], ("High", "High"): [.08, .22, .70]}},
     # ---------------- tier 3: short generation ----------------
     "ParametricAgreement": {
-        "tier": 3, "parents": ["EvidenceConflict", "ParametricGap"], "states": ["Agree", "NoParametric", "Disagree"],
+        "tier": 3, "parents": ["EvidenceGap", "ParametricGap"], "states": ["Agree", "NoParametric", "Disagree"],
         "measure": "closed-book answer (<= 8 tokens) vs the extractive span from the passages",
         "cpt": {("Low", "Low"): [.75, .15, .10], ("Low", "High"): [.15, .75, .10],
-                ("High", "Low"): [.12, .13, .75], ("High", "High"): [.05, .60, .35]}},
+                ("High", "Low"): [.30, .15, .55], ("High", "High"): [.05, .60, .35]}},
     # ---------------- tier 4: after the answer is generated ----------------
     "AnswerGrounding": {
         "tier": 4, "parents": ["Outcome"], "states": ["Supported", "Partial", "Unsupported"],
@@ -208,12 +183,13 @@ TIER_COST = {1: 0.005, 2: 0.015, 3: 0.04}      # utility units (1 = one correct 
 # ============================================================================
 OUTCOME_STATES = ["Correct", "Abstain", "Wrong"]
 OUTCOME = {
-    "parents": ["ConstraintAmbiguity", "EvidenceGap", "ContextMismatch", "EvidenceConflict",
-                "ParametricGap", "ReasoningLoad", "TemporalMismatch"],
+    "parents": ["Ambiguity", "ContextDependence", "EvidenceGap", "ParametricGap", "ReasoningLoad"],
     "base": (-2.6, -2.8),
-    "effects": {"ConstraintAmbiguity": (0.2, 1.4), "EvidenceGap": (1.5, 0.5), "ContextMismatch": (0.3, 2.4),
-                "EvidenceConflict": (0.3, 1.8), "ParametricGap": (0.9, 0.5), "ReasoningLoad": (0.9, 1.2),
-                "TemporalMismatch": (0.4, 2.0)},
+    # (d logit Abstain, d logit Wrong). EvidenceGap's Wrong effect now also covers same-name passages.
+    # ContextDependence is a parent so that Rewrite/Clarify's effect on it is identifiable from outcomes
+    # (otherwise it acts only through EvidenceGap and trades off against the web table; see recovery_test).
+    "effects": {"Ambiguity": (0.2, 1.4), "ContextDependence": (0.8, 0.9), "EvidenceGap": (1.5, 0.9),
+                "ParametricGap": (0.9, 0.5), "ReasoningLoad": (0.9, 1.2)},
     # no evidence AND no memory -> "I don't know" (the model knows it does not know)
     "interactions": [(("EvidenceGap", "ParametricGap"), (1.6, 0.6))],
 }
@@ -226,24 +202,23 @@ OUTCOME = {
 #     -> one answer model + a handful of effect probabilities, instead of 5 outcome tables that
 #        could contradict each other; every effect is learnable by running that action on a subset.
 # ============================================================================
-EVIDENCE_CAUSES = ["EvidenceGap", "ContextMismatch", "EvidenceConflict"]
+EVIDENCE_CAUSES = ["EvidenceGap"]
 QUERY_CAUSES = [c for c in CAUSES if c not in EVIDENCE_CAUSES]
 ACTIONS = ["Serve", "Rewrite", "Search", "Decompose", "Clarify", "Abstain"]
+RUN_ACTIONS = ["Rewrite", "Search", "Decompose", "Clarify"]     # the ones labelling runs and effects are fitted on
 
 HANDSET_EFFECTS = {
     "Rewrite":   {"ContextDependence": {"None": 0.10, "One": 0.85, "Many": 0.30}},   # by HistoryCandidates
-    "Search":    {"TemporalMismatch": 0.85, "ReferentAmbiguity@typed": 0.80},       # typed query 'Belly film'
-    "Clarify":   {"ReferentAmbiguity": 0.90, "ConstraintAmbiguity": 0.90, "ContextDependence": 0.90},
+    "Search":    {},                       # clears no question-side cause; its value is the fresh retrieval below
+    "Clarify":   {"Ambiguity": 0.90, "ContextDependence": 0.90},
     "Decompose": {"ReasoningLoad": 0.80},
     "clarify_fatigue": {"0": 1.0, "1": 0.7, "2+": 0.4},     # the user's reply helps less each round
-    # evidence-side causes after a web search: noisy-OR, leak rises after earlier failed searches
+    # EvidenceGap after a web search: noisy-OR, leak rises after earlier failed searches.
+    # shortcut: labelling runs ONE search per question, so the "1" / "2+" leaks are never learned and stay
+    # hand-set (a question that failed twice is mostly not findable); run a 2nd search on a subset to learn them.
     "web": {
-        "EvidenceGap":      {"leak": {"0": 0.10, "1": 0.30, "2+": 0.55}, "ReferentAmbiguity": 0.30,
-                             "ConstraintAmbiguity": 0.25, "ContextDependence": 0.50, "ReasoningLoad": 0.45},
-        "ContextMismatch":  {"leak": {"0": 0.03, "1": 0.05, "2+": 0.08}, "ReferentAmbiguity": 0.45,
-                             "ContextDependence": 0.25},
-        "EvidenceConflict": {"leak": {"0": 0.04, "1": 0.05, "2+": 0.06}, "ContextMismatch": 0.45,
-                             "TemporalMismatch": 0.45},
+        "EvidenceGap": {"leak": {"0": 0.10, "1": 0.45, "2+": 0.75}, "Ambiguity": 0.35,
+                        "ContextDependence": 0.50, "ReasoningLoad": 0.45},
     },
 }
 
@@ -294,8 +269,12 @@ def parents_of(node):
 # 6. PARAMETERS: every number the network uses, in one learnable object
 #    cause[c]   : (n_parent_configs,)           P(c = High | parents)
 #    symptom[s] : (n_parent_configs, n_states)  P(s | parents)
-#    outcome    : (2^7, 3)                      P(Outcome | its 7 cause parents)
-#    effects    : action effect probabilities (HANDSET_EFFECTS layout)
+#    outcome    : (2^5, 3)                      P(Outcome | its 5 cause parents)
+#    effects    : action effect probabilities (HANDSET_EFFECTS layout): the hand-set "an action clears causes"
+#                 model. It is only the PRIOR for action_outcome, and the model for second rounds.
+#    action_outcome[a] : (3 HistoryCandidates states, 2^5, 3)  P(Outcome after a | causes, history), learned.
+#                 Why: "an action can only clear causes" cannot express an action that HURTS (Decompose on a
+#                 simple question); with one table per action the data says what each action does.
 #    Parent configurations are in pgmpy order (first parent varies slowest).
 # ============================================================================
 def parent_configs(node):
@@ -303,23 +282,28 @@ def parent_configs(node):
 
 
 class Params:
-    def __init__(self, cause, symptom, outcome, effects):
+    def __init__(self, cause, symptom, outcome, effects, action_outcome=None):
         self.cause, self.symptom, self.outcome, self.effects = cause, symptom, outcome, effects
+        self.action_outcome = action_outcome      # None: derived from `effects` (see Router)
 
     def copy(self):
         import copy
+        ao = None if self.action_outcome is None else {a: v.copy() for a, v in self.action_outcome.items()}
         return Params({k: v.copy() for k, v in self.cause.items()}, {k: v.copy() for k, v in self.symptom.items()},
-                      self.outcome.copy(), copy.deepcopy(self.effects))
+                      self.outcome.copy(), copy.deepcopy(self.effects), ao)
 
     def to_json(self):
+        ao = Router(self).AO
         return {"cause": {k: v.round(6).tolist() for k, v in self.cause.items()},
                 "symptom": {k: v.round(6).tolist() for k, v in self.symptom.items()},
-                "outcome": self.outcome.round(6).tolist(), "effects": self.effects}
+                "outcome": self.outcome.round(6).tolist(), "effects": self.effects,
+                "action_outcome": {a: v.round(6).tolist() for a, v in ao.items()}}
 
     @classmethod
     def from_json(cls, d):
+        ao = d.get("action_outcome")
         return cls({k: np.array(v) for k, v in d["cause"].items()}, {k: np.array(v) for k, v in d["symptom"].items()},
-                   np.array(d["outcome"]), d["effects"])
+                   np.array(d["outcome"]), d["effects"], ao and {a: np.array(v) for a, v in ao.items()})
 
 
 def _noisy_or(spec, a, rounds=None):
@@ -356,7 +340,9 @@ def handset_params():
                for s, spec in SYMPTOMS.items()}
     outcome = np.array([_outcome_logit(dict(zip(OUTCOME["parents"], cfg))) for cfg in parent_configs("Outcome")])
     import copy
-    return Params(cause, symptom, outcome, copy.deepcopy(HANDSET_EFFECTS))
+    P = Params(cause, symptom, outcome, copy.deepcopy(HANDSET_EFFECTS))
+    P.action_outcome = Router(P).AO               # the intervention model, written out as tables: the prior
+    return P
 
 
 # ============================================================================
@@ -390,9 +376,9 @@ def build_pgmpy(params=None):
 
 
 # ============================================================================
-# 8. FAST EXACT INFERENCE over the 2^9 = 512 cause combinations (vectorised)
+# 8. FAST EXACT INFERENCE over the 2^5 = 32 cause combinations (vectorised)
 # ============================================================================
-Z = np.array(list(product([0, 1], repeat=len(CAUSE_NAMES))), dtype=np.int8)      # (512, 9), 1 = High
+Z = np.array(list(product([0, 1], repeat=len(CAUSE_NAMES))), dtype=np.int8)      # (32, 5), 1 = High
 CI = {c: i for i, c in enumerate(CAUSE_NAMES)}
 
 
@@ -418,9 +404,12 @@ class Router:
             ph = self.p.cause[c][PIDX[c]]
             lp += np.log(np.where(Z[:, CI[c]] == 1, ph, 1 - ph))
         self.log_prior = lp
-        self.log_lik = {s: np.log(self.p.symptom[s][PIDX[s]]) for s in SYMPTOM_NAMES}   # (512, k)
-        self.O = self.p.outcome[PIDX["Outcome"]]                                         # (512, 3)
+        self.log_lik = {s: np.log(self.p.symptom[s][PIDX[s]]) for s in SYMPTOM_NAMES}   # (32, k)
+        self.O = self.p.outcome[PIDX["Outcome"]]                                         # (32, 3)
         self._TO = {}
+        self.AO = self.p.action_outcome or {                                             # (3 history, 32, 3)
+            a: np.stack([self._intervention_TO(a, {**DEFAULT_CONTEXT, "HistoryCandidates": h})
+                         for h in CONTEXT["HistoryCandidates"]["states"]]) for a in RUN_ACTIONS}
 
     # ---- posterior over causes -----------------------------------------------------------
     def log_post(self, evidence: dict):
@@ -439,25 +428,22 @@ class Router:
         return {c: float(q @ Z[:, CI[c]]) for c in CAUSE_NAMES}
 
     # ---- actions as interventions --------------------------------------------------------
-    def clear_probs(self, action, context, typed):
+    def clear_probs(self, action, context):
         e = self.p.effects
         out = {}
-        for k, v in e.get(action, {}).items():
-            c, _, cond = k.partition("@")
+        for c, v in e.get(action, {}).items():
             if isinstance(v, dict):
                 v = v[context["HistoryCandidates"]]
-            if cond == "typed" and not typed:
-                v = 0.0
             if action == "Clarify":
                 v *= e["clarify_fatigue"][context["ClarifyRounds"]]
             out[c] = v
         return out
 
-    def transition(self, action, context, typed=False):
-        """(512 x 512) P(cause combination after the action | before)."""
+    def transition(self, action, context):
+        """(32 x 32) P(cause combination after the action | before)."""
         if action == "Serve":
             return np.eye(len(Z))
-        clear = self.clear_probs(action, context, typed)
+        clear = self.clear_probs(action, context)
         T = np.ones((len(Z), len(Z)))
         for c in QUERY_CAUSES:
             hi, hi2 = Z[:, CI[c]][:, None] == 1, Z[:, CI[c]][None, :] == 1
@@ -473,29 +459,36 @@ class Router:
             f *= np.where(Z[:, CI[c]] == 1, 1 - p_low, p_low)
         return T * f[None, :]
 
-    def TO(self, action, context, typed=False):
-        """(512 x 3) P(outcome after the action | cause combination now). Cached."""
-        key = (action, tuple(sorted(context.items())), typed)
+    def TO(self, action, context):
+        """(32 x 3) P(outcome after the action | cause combination now)."""
+        first_round = context["ClarifyRounds"] == "0" and context["SearchRounds"] == "0"
+        if action in self.AO and first_round:
+            return self.AO[action][CONTEXT["HistoryCandidates"]["states"].index(context["HistoryCandidates"])]
+        # shortcut: second rounds use the hand-set intervention model; the labelled data has first-round actions
+        # only. Upgrade: label a second Search/Clarify round and give it its own tables.
+        return self._intervention_TO(action, context)
+
+    def _intervention_TO(self, action, context):
+        key = (action, tuple(sorted(context.items())))
         if key not in self._TO:
-            self._TO[key] = self.transition(action, context, typed) @ self.O
+            self._TO[key] = self.transition(action, context) @ self.O
         return self._TO[key]
 
-    def outcome(self, action, q, context, typed=False):
+    def outcome(self, action, q, context):
         if action == "Abstain":
             return np.array([0.0, 1.0, 0.0])
-        return q @ self.TO(action, context, typed)
+        return q @ self.TO(action, context)
 
-    def expected_utility(self, action, q, context, typed=False):
+    def expected_utility(self, action, q, context):
         cost = ACTION_COST[action]
         if action == "Clarify":
             cost += CLARIFY_EXTRA_COST * CONTEXT["ClarifyRounds"]["states"].index(context["ClarifyRounds"])
-        return float(self.outcome(action, q, context, typed) @ self.u) - cost
+        return float(self.outcome(action, q, context) @ self.u) - cost
 
     def decide(self, evidence, context=None):
         context = {**DEFAULT_CONTEXT, **(context or {})}
         q = self.posterior(evidence)
-        typed = evidence.get("SubjectTypeMatch") in ("Match", "Mismatch")     # the relation implies a type
-        eu = {a: self.expected_utility(a, q, context, typed) for a in ACTIONS}
+        eu = {a: self.expected_utility(a, q, context) for a in ACTIONS}
         best = max(eu, key=eu.get)
         return {"action": best, "eu": {k: round(v, 3) for k, v in eu.items()},
                 "p_serve": dict(zip(OUTCOME_STATES, self.outcome("Serve", q, context))),
@@ -507,9 +500,7 @@ class Router:
         context = {**DEFAULT_CONTEXT, **(context or {})}
         rng = np.random.default_rng(seed)
         q = self.posterior(evidence)
-        best = lambda qq, ev: max(self.expected_utility(a, qq, context,
-                                                        ev.get("SubjectTypeMatch") in ("Match", "Mismatch"))
-                                  for a in ACTIONS)
+        best = lambda qq, ev: max(self.expected_utility(a, qq, context) for a in ACTIONS)
         now = best(q, evidence)
         new = [s for s in TIERS[tier] if s not in evidence and s in self.log_lik]
         after = []
@@ -544,10 +535,12 @@ def sample(params: Params, n: int, seed=0, missing=None, label_rate=0.0, action_
     """
     Draw n questions from the network. Returns a list of rows:
       symptoms  {name: state}          (some missing, by tier: missing={tier: rate})
-      labels    {cause: 0/1}           weak cause labels, each present with prob label_rate, flipped w.p. label_noise
+      labels    {cause: 0/1}           weak cause labels, each present with prob label_rate (a float, or
+                                       {cause: rate}), flipped w.p. label_noise
       outcome   0/1/2                  Serve outcome
       context   {...}
-      action    (name, outcome)        for a share action_rate of rows: one other action actually run
+      actions   [(name, outcome), ...] for a share action_rate of rows: every action in RUN_ACTIONS run
+                (first round, as in the labelling runs)
       z         true cause combination (for evaluation only)
     """
     rng = np.random.default_rng(seed)
@@ -571,18 +564,17 @@ def sample(params: Params, n: int, seed=0, missing=None, label_rate=0.0, action_
             sym[s] = SYMPTOMS[s]["states"][rng.choice(len(p), p=p)]
         labels = {}
         for c in CAUSE_NAMES:
-            if rng.random() < label_rate:
+            if rng.random() < (label_rate.get(c, 0.0) if isinstance(label_rate, dict) else label_rate):
                 v = int(zz[k, CI[c]])
                 labels[c] = 1 - v if rng.random() < label_noise else v
         ctx = {kk: CONTEXT[kk]["states"][rng.choice(3, p=CONTEXT[kk]["prior"])] for kk in CONTEXT}
         out = int(rng.choice(3, p=r.O[z]))
         row = {"symptoms": sym, "labels": labels, "outcome": out, "context": ctx, "z": int(z)}
         if rng.random() < action_rate:
-            a = ACTIONS[1 + rng.integers(4)]                # Rewrite / Search / Decompose / Clarify
-            typed = sym.get("SubjectTypeMatch") in ("Match", "Mismatch")
-            T = r.transition(a, ctx, typed)[z]
-            z2 = rng.choice(len(Z), p=T / T.sum())
-            row["action"] = (a, int(rng.choice(3, p=r.O[z2])))
+            row["actions"] = []
+            ctx0 = {**ctx, "ClarifyRounds": "0", "SearchRounds": "0"}
+            for a in RUN_ACTIONS:
+                row["actions"].append((a, int(rng.choice(3, p=r.TO(a, ctx0)[z]))))
         rows.append(row)
     return rows
 
@@ -594,7 +586,7 @@ CLEAN_RETRIEVAL = {"RerankerLogit": "VeryHigh", "RerankMargin": "Clear", "TitleD
                    "EntityCoverage": "Full", "SubjectTypeMatch": "Match", "AnswerTypePresence": "Present",
                    "Answerability": "High", "CandidateAgreement": "Agree", "SupportSpread": "Concentrated"}
 PLAIN_QUERY = {"NameCollision": "Unique", "Disambiguator": "Absent", "TemporalAnchoring": "Stable",
-               "TimeWords": "Absent", "ResidualReferences": "None", "FollowUpForm": "No", "MultiHopForm": "Single"}
+               "ResidualReferences": "None", "FollowUpForm": "No", "MultiHopForm": "Single"}
 
 SCENARIOS = [
     ("Clear factoid, good passages", {**PLAIN_QUERY, **CLEAN_RETRIEVAL}, {}, "Serve"),
@@ -603,7 +595,7 @@ SCENARIOS = [
       "TitleDiversity": "ThreePlus", "SubjectTypeMatch": "Unknown", "CandidateAgreement": "Disagree"}, {}, "Clarify"),
     ("Rare entity, nothing useful retrieved",
      {**PLAIN_QUERY, "RerankerLogit": "Low", "EntityCoverage": "None", "AnswerTypePresence": "Absent",
-      "Answerability": "Low", "EntityFamiliarity": "Unfamiliar", "ClosedBookConfidence": "IDK"}, {}, "Search"),
+      "Answerability": "Low", "ClosedBookConfidence": "IDK"}, {}, "Search"),
     ("'When was he born?', history names one person",
      {**PLAIN_QUERY, "ResidualReferences": "One", "FollowUpForm": "Yes", "RerankerLogit": "Mid",
       "EntityCoverage": "None"}, {"HistoryCandidates": "One"}, "Rewrite"),
@@ -613,15 +605,15 @@ SCENARIOS = [
     ("'Which magazine started first, X or Y?'",
      {**PLAIN_QUERY, "MultiHopForm": "Comparison", "SupportSpread": "Spread", "Answerability": "Mid",
       "RerankerLogit": "High", "TitleDiversity": "Two"}, {}, "Decompose"),
-    ("'Who is the current CEO of X?' with old passages",
-     {**PLAIN_QUERY, **CLEAN_RETRIEVAL, "TemporalAnchoring": "VolatileAnchored", "TimeWords": "Present",
-      "EvidenceAge": "Stale"}, {}, "Search"),
+    ("'Who is the environment minister of India?' (which time?)",
+     {**PLAIN_QUERY, "TemporalAnchoring": "VolatileUnanchored", "RerankerLogit": "High", "RerankMargin": "Narrow",
+      "TitleDiversity": "Two", "CandidateAgreement": "Disagree"}, {}, "Clarify"),
     ("Same-name trap: relevant-looking passage, wrong entity",
-     {**PLAIN_QUERY, **CLEAN_RETRIEVAL, "NameCollision": "Few", "RerankMargin": "Narrow", "TitleDiversity": "Two",
-      "SubjectTypeMatch": "Mismatch", "ParametricAgreement": "Disagree"}, {}, "Search"),
+     {**PLAIN_QUERY, **CLEAN_RETRIEVAL, "RerankerLogit": "High", "EntityCoverage": "Partial",
+      "SubjectTypeMatch": "Mismatch", "AnswerTypePresence": "Absent", "ParametricAgreement": "Disagree"}, {}, "Search"),
     ("Still nothing after two searches",
      {**PLAIN_QUERY, "RerankerLogit": "Low", "EntityCoverage": "None", "Answerability": "Low",
-      "AnswerTypePresence": "Absent", "ClosedBookConfidence": "IDK", "EntityFamiliarity": "Unfamiliar"},
+      "AnswerTypePresence": "Absent", "ClosedBookConfidence": "IDK"},
      {"SearchRounds": "2+"}, "Abstain"),
 ]
 

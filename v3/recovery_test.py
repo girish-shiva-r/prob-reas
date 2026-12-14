@@ -21,7 +21,6 @@ what produces the result.
 """
 
 import argparse
-import copy
 import time
 
 import numpy as np
@@ -30,20 +29,29 @@ import ber_v3 as B
 import learn_v3 as L
 
 
-def perturbed_truth(prior: B.Params, seed, concentration=8.0, effect_shift=0.15):
-    """A plausible 'reality' that is clearly different from our guesses."""
+# Share of questions with each weak label in questions_v3.jsonl after labelling (build_dataset_v3.py):
+# Ambiguity only on AmbigQA (1/5), ContextDependence on every dataset (0 outside QReCC), ReasoningLoad on
+# all but AmbigQA, ParametricGap (closed-book run) and EvidenceGap (gold in passages) on every row.
+# shortcut: labels here are missing at random; in the real data they are missing BY DATASET (confounded).
+REALISTIC_LABELS = {"Ambiguity": 0.2, "ContextDependence": 1.0, "ReasoningLoad": 0.8,
+                    "ParametricGap": 1.0, "EvidenceGap": 1.0}
+ACTION_RATE = 1.0          # share of questions on which every action is run (the labelling plan: all)
+# Root-cause rates fixed by our dataset mix, so the random truth cannot make a cause vanishingly rare:
+# AmbigQA multi-answer ~300/3000, QReCC follow-ups 528/3000, MuSiQue + 2Wiki 1200/3000.
+ROOT_RATES = {"Ambiguity": 0.10, "ContextDependence": 0.18, "ReasoningLoad": 0.40}
+
+
+def perturbed_truth(prior: B.Params, seed, concentration=8.0):
+    """A plausible 'reality' that is clearly different from our guesses (action tables included)."""
     rng = np.random.default_rng(seed)
     T = L.random_init(prior, rng, concentration=concentration)
-    eff = copy.deepcopy(prior.effects)
-    for path, v in L._flatten(eff):
-        L._set(eff, path, float(np.clip(v + rng.uniform(-effect_shift, effect_shift), 0.02, 0.98)))
-    return B.Params(T.cause, T.symptom, T.outcome, eff)
+    cause = {**T.cause, **{c: np.array([v]) for c, v in ROOT_RATES.items()}}
+    return B.Params(cause, T.symptom, T.outcome, T.effects, T.action_outcome)
 
 
 def effect_error(P, T):
-    a = np.array([v for _, v in L._flatten(P.effects)])
-    b = np.array([v for _, v in L._flatten(T.effects)])
-    return float(np.abs(a - b).mean())
+    """Mean |difference| over the action-outcome tables (what each action does, per cause combination)."""
+    return float(np.mean([np.abs(B.Router(P).AO[a] - B.Router(T).AO[a]).mean() for a in B.RUN_ACTIONS]))
 
 
 def evaluate(P, truth, test_rows, d_test, n_dec=400):
@@ -56,10 +64,9 @@ def evaluate(P, truth, test_rows, d_test, n_dec=400):
     agree, regret = 0, 0.0
     for row in test_rows[:n_dec]:
         ev, ctx = row["symptoms"], row["context"]
-        typed = ev.get("SubjectTypeMatch") in ("Match", "Mismatch")
         choice = r.decide(ev, ctx)["action"]
         qt = r_true.posterior(ev)
-        eu = {a: r_true.expected_utility(a, qt, {**B.DEFAULT_CONTEXT, **ctx}, typed) for a in B.ACTIONS}
+        eu = {a: r_true.expected_utility(a, qt, {**B.DEFAULT_CONTEXT, **ctx}) for a in B.ACTIONS}
         best = max(eu, key=eu.get)
         agree += choice == best
         regret += eu[best] - eu[choice]
@@ -93,30 +100,29 @@ def main():
 
     rng = np.random.default_rng(args.seed)
     rand_start = L.random_init(prior, rng)
-    for label_rate in (0.0, 0.3):
-        rows = B.sample(truth, n_train, seed=args.seed + int(label_rate * 100), missing=missing,
-                        label_rate=label_rate, action_rate=0.3)
+    for i, (name, label_rate) in enumerate((("none", 0.0), ("30% of rows, every cause", 0.3),
+                                            ("OUR DATA's pattern", REALISTIC_LABELS))):
+        rows = B.sample(truth, n_train, seed=args.seed + 10 * i, missing=missing,
+                        label_rate=label_rate, action_rate=ACTION_RATE)
         d = L.Data(rows)
-        print(f"-- weak cause labels on {label_rate:.0%} of rows ({n_train} training questions) --")
+        print(f"-- weak cause labels: {name} ({n_train} training questions) --")
         for alpha in (0.0, 5.0, 50.0):
             for start_name, start in (("hand-set start", prior), ("random start", rand_start)):
                 t = time.time()
                 P, _, it = L.em(d, prior, alpha, init=start)
-                P = L.fit_effects(P, d, prior.effects, verbose=False)
                 show(f"   alpha {alpha:<5} {start_name:<16} ({it:>3} it)", evaluate(P, truth, test_rows, d_test))
         a_cv, _ = L.select_alpha(d, prior, alphas=(0.0, 1.0, 5.0, 20.0, 50.0), k=3, verbose=False)
         P, info = L.fit_with_restarts(d, prior, a_cv, n_random=3, seed=args.seed)
-        P = L.fit_effects(P, d, prior.effects, verbose=False)
         show(f"   PIPELINE: alpha by CV = {a_cv} + 4 restarts", evaluate(P, truth, test_rows, d_test))
         print(f"      distance between restarts: {info['max_distance_between_starts']}")
 
-    print("\nHow much data? (weak labels on 30%, alpha by CV, hand-set start)")
+    print("\nHow much data? (our data's label pattern, alpha by CV, hand-set start)")
     for n in (1000, 3000, 8000):
-        rows = B.sample(truth, n, seed=args.seed + n, missing=missing, label_rate=0.3, action_rate=0.3)
+        rows = B.sample(truth, n, seed=args.seed + n, missing=missing, label_rate=REALISTIC_LABELS,
+                        action_rate=ACTION_RATE)
         d = L.Data(rows)
         a_cv, _ = L.select_alpha(d, prior, alphas=(0.0, 1.0, 5.0, 20.0, 50.0), k=3, verbose=False)
         P, _, _ = L.em(d, prior, a_cv)
-        P = L.fit_effects(P, d, prior.effects, verbose=False)
         show(f"   n = {n:<6} (alpha {a_cv})", evaluate(P, truth, test_rows, d_test))
 
 

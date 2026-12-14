@@ -1,0 +1,62 @@
+trained on 7920 old questions, tested once on 1500 fresh ones
+
+=== ALL ACTIONS | accuracy
+   policy           utility  correct   wrong  answered   actions chosen
+   router             0.344    34.4%   28.5%     62.9%   Clarify 52%, Decompose 33%, Search 11%, Serve 3%
+   hand-set           0.317    31.7%   24.7%     56.5%   Clarify 60%, Decompose 27%, Serve 13%
+   logistic           0.341    34.1%   27.9%     62.0%   Clarify 35%, Decompose 28%, Search 22%, Serve 10%, Rewrite 6%
+   logistic-disc      0.345    34.5%   28.1%     62.6%   Clarify 35%, Decompose 29%, Search 20%, Serve 10%, Rewrite 6%
+   guess-dataset      0.325    32.5%   24.0%     56.5%   Clarify 35%, Search 25%, Rewrite 21%, Decompose 19%
+   best fixed         0.309    30.9%   19.6%     50.5%   Clarify 100%
+   per-dataset        0.329    32.9%   22.9%     55.9%   Clarify 40%, Rewrite 20%, Search 20%, Decompose 20%
+   oracle             0.439    43.9%   13.5%     57.4%   Serve 80%, Search 6%, Decompose 6%, Rewrite 5%, Clarify 4%
+
+=== ALL ACTIONS | safe
+   policy           utility  correct   wrong  answered   actions chosen
+   router            -0.002    11.2%    4.3%     15.5%   Abstain 82%, Serve 13%, Clarify 2%, Search 2%
+   hand-set          -0.452    31.3%   25.5%     56.7%   Clarify 39%, Decompose 25%, Serve 21%, Search 13%, Rewrite 2%
+   logistic           0.079    13.8%    1.9%     15.7%   Abstain 83%, Serve 10%, Clarify 4%, Search 1%
+   logistic-disc      0.051    14.7%    3.1%     17.9%   Abstain 81%, Serve 8%, Clarify 7%, Search 3%, Decompose 1%
+   guess-dataset      0.000     0.0%    0.0%      0.0%   Abstain 100%
+   best fixed         0.000     0.0%    0.0%      0.0%   Abstain 100%
+   per-dataset        0.000     0.0%    0.0%      0.0%   Abstain 100%
+   oracle             0.414    43.9%    0.0%     43.9%   Serve 66%, Abstain 13%, Search 9%, Decompose 6%, Clarify 4%, Rewrite 2%
+
+=== NO CLARIFY | accuracy
+   policy           utility  correct   wrong  answered   actions chosen
+   router             0.311    31.1%   30.1%     61.3%   Decompose 36%, Serve 27%, Search 24%, Rewrite 12%
+   hand-set           0.298    29.8%   29.1%     58.9%   Decompose 61%, Serve 28%, Rewrite 11%
+   logistic           0.319    31.9%   30.7%     62.6%   Search 32%, Decompose 29%, Rewrite 22%, Serve 17%
+   logistic-disc      0.320    32.0%   30.4%     62.4%   Search 32%, Decompose 30%, Rewrite 22%, Serve 16%
+   guess-dataset      0.303    30.3%   27.3%     57.5%   Search 43%, Rewrite 37%, Decompose 19%
+   best fixed         0.293    29.3%   22.1%     51.3%   Search 100%
+   per-dataset        0.305    30.5%   26.6%     57.1%   Rewrite 40%, Search 40%, Decompose 20%
+   oracle             0.403    40.3%   15.3%     55.5%   Serve 83%, Search 6%, Decompose 6%, Rewrite 5%
+
+=== NO CLARIFY | safe
+   policy           utility  correct   wrong  answered   actions chosen
+   router             0.005    10.7%    3.9%     14.6%   Abstain 82%, Serve 14%, Search 2%
+   hand-set          -0.415    28.1%   25.2%     53.3%   Serve 32%, Decompose 26%, Search 25%, Abstain 10%, Rewrite 6%
+   logistic           0.075    12.5%    1.9%     14.3%   Abstain 85%, Serve 12%, Search 1%
+   logistic-disc      0.044    11.5%    2.6%     14.1%   Abstain 85%, Serve 10%, Search 3%, Decompose 2%
+   guess-dataset      0.000     0.0%    0.0%      0.0%   Abstain 100%
+   best fixed         0.000     0.0%    0.0%      0.0%   Abstain 100%
+   per-dataset        0.000     0.0%    0.0%      0.0%   Abstain 100%
+   oracle             0.385    40.3%    0.0%     40.3%   Serve 68%, Abstain 15%, Search 9%, Decompose 6%, Rewrite 2%
+
+=== pre-declared comparisons: router minus baseline, utility per question, 95% group-bootstrap CI
+   PRIMARY   all actions accuracy vs best fixed    +0.035  [+0.023, +0.047]  above 0
+   PRIMARY   no Clarify  accuracy vs best fixed    +0.019  [+0.003, +0.036]  above 0
+   secondary all actions accuracy vs guess-dataset +0.019  [+0.006, +0.034]  above 0
+   secondary all actions accuracy vs logistic      +0.003  [-0.008, +0.013]  includes 0
+   secondary all actions safe     vs best fixed    -0.002  [-0.034, +0.028]  includes 0
+   secondary all actions safe     vs logistic      -0.081  [-0.111, -0.052]  below 0
+
+CONFIRMED: the router beats the best fixed action on unseen questions, with and without Clarify
+
+per dataset, accuracy goal (descriptive only):
+   2wiki    router 32% | best fixed 23% | guess-dataset 27% | logistic 32% | oracle 36%
+   ambigqa  router 52% | best fixed 49% | guess-dataset 52% | logistic 52% | oracle 66%
+   musique  router 10% | best fixed 7% | guess-dataset 9% | logistic 9% | oracle 16%
+   popqa    router 45% | best fixed 40% | guess-dataset 40% | logistic 43% | oracle 53%
+   qrecc    router 34% | best fixed 36% | guess-dataset 34% | logistic 34% | oracle 48%

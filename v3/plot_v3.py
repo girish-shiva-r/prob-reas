@@ -8,19 +8,18 @@ import ber_v3 as B
 
 POS = {
     # tier-0 symptoms
-    "NameCollision": (0.2, 5.4), "Disambiguator": (1.9, 5.4), "TemporalAnchoring": (3.9, 5.4), "TimeWords": (5.6, 5.4),
-    "ResidualReferences": (7.2, 5.4), "FollowUpForm": (8.9, 5.4), "MultiHopForm": (10.6, 5.4),
+    "NameCollision": (0.2, 5.4), "Disambiguator": (1.9, 5.4), "TemporalAnchoring": (3.6, 5.4),
+    "ResidualReferences": (6.2, 5.4), "FollowUpForm": (7.9, 5.4), "MultiHopForm": (10.2, 5.4),
     # root causes
-    "ReferentAmbiguity": (1.0, 4.2), "ConstraintAmbiguity": (3.4, 4.2), "TemporalMismatch": (5.6, 4.2),
-    "ContextDependence": (7.8, 4.2), "ReasoningLoad": (10.2, 4.2), "ParametricGap": (12.4, 4.2),
-    # evidence causes
-    "ContextMismatch": (2.4, 3.0), "EvidenceConflict": (5.2, 3.0), "EvidenceGap": (8.4, 3.0),
+    "Ambiguity": (2.0, 4.2), "ContextDependence": (7.0, 4.2), "ReasoningLoad": (10.2, 4.2), "ParametricGap": (12.4, 4.2),
+    # evidence cause
+    "EvidenceGap": (6.0, 3.0),
     # tier-1 symptoms
-    "RerankMargin": (0.0, 1.8), "TitleDiversity": (1.4, 1.8), "SubjectTypeMatch": (2.8, 1.8), "RerankerLogit": (4.2, 1.8),
-    "CandidateAgreement": (5.6, 1.8), "EvidenceAge": (6.9, 1.8), "EntityCoverage": (8.1, 1.8),
-    "AnswerTypePresence": (9.5, 1.8), "Answerability": (10.9, 1.8), "SupportSpread": (12.2, 1.8),
+    "RerankMargin": (0.4, 1.8), "TitleDiversity": (1.8, 1.8), "CandidateAgreement": (3.2, 1.8),
+    "SubjectTypeMatch": (4.6, 1.8), "RerankerLogit": (6.0, 1.8), "EntityCoverage": (7.4, 1.8),
+    "AnswerTypePresence": (8.8, 1.8), "Answerability": (10.2, 1.8), "SupportSpread": (11.6, 1.8),
     # tier-2/3 symptoms
-    "ParametricAgreement": (6.6, 0.6), "GroundedConfidence": (9.4, 0.6), "EntityFamiliarity": (11.6, 0.6),
+    "ParametricAgreement": (6.6, 0.6), "GroundedConfidence": (9.4, 0.6),
     "ClosedBookConfidence": (13.2, 0.6),
     # decision layer
     "Outcome": (14.2, 3.0), "AnswerGrounding": (14.6, 1.8),

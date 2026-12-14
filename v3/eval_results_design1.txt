@@ -1,0 +1,91 @@
+7920 graded questions, 5 datasets; every action's real outcome is known for each
+fold 1/5: training on 6347, testing on 1573 unseen questions ...
+fold 2/5: training on 6326, testing on 1594 unseen questions ...
+fold 3/5: training on 6336, testing on 1584 unseen questions ...
+fold 4/5: training on 6341, testing on 1579 unseen questions ...
+fold 5/5: training on 6330, testing on 1590 unseen questions ...
+   chosen prior strength alpha per fold: [1.0, 0.0, 0.0, 1.0, 1.0]; EM restart spread: [0.088, 0.097, 0.073, 0.053, 0.08]
+
+=== ACCURACY goal (lambda 0, no costs): as many correct answers as possible
+    unseen questions, 5-fold grouped CV
+   policy         utility  correct   wrong  answered   actions chosen
+   router           0.306    30.6%   28.3%     58.9%   Decompose 36%, Clarify 35%, Serve 30%
+   hand-set         0.311    31.1%   24.4%     55.6%   Clarify 61%, Decompose 26%, Serve 13%
+   logistic         0.343    34.3%   27.7%     62.1%   Clarify 35%, Decompose 27%, Search 22%, Serve 9%, Rewrite 6%
+   best fixed       0.308    30.8%   19.3%     50.1%   Clarify 100%
+   per-dataset      0.336    33.6%   23.5%     57.0%   Clarify 39%, Rewrite 20%, Search 20%, Decompose 20%
+   oracle           0.431    43.1%   13.2%     56.3%   Serve 80%, Search 6%, Decompose 5%, Rewrite 5%, Clarify 4%
+   always Serve     0.234    23.4%   19.1%     42.5%   Serve 100%
+   always Rewrite    0.273    27.3%   22.6%     49.8%   Rewrite 100%
+   always Search    0.287    28.7%   23.5%     52.2%   Search 100%
+   always Decompose    0.240    24.0%   27.0%     51.0%   Decompose 100%
+   always Clarify    0.308    30.8%   19.3%     50.1%   Clarify 100%
+   always Abstain    0.000     0.0%    0.0%      0.0%   Abstain 100%
+   router - best fixed   -0.002 utility per question, 95% CI [-0.008, +0.004]  no clear difference
+   router - per-dataset  -0.030 utility per question, 95% CI [-0.036, -0.023]  router worse
+   router - logistic     -0.037 utility per question, 95% CI [-0.044, -0.031]  router worse
+   router - hand-set     -0.006 utility per question, 95% CI [-0.010, -0.001]  router worse
+   per dataset (utility; correct):
+      2wiki    router +0.261 (26%) | logistic +0.296 (30%) | best fixed +0.198 (20%) | per-dataset +0.241 (24%) | oracle +0.354 (35%)
+      ambigqa  router +0.464 (46%) | logistic +0.531 (53%) | best fixed +0.541 (54%) | per-dataset +0.541 (54%) | oracle +0.661 (66%)
+      musique  router +0.096 (10%) | logistic +0.116 (12%) | best fixed +0.081 (8%) | per-dataset +0.099 (10%) | oracle +0.161 (16%)
+      popqa    router +0.403 (40%) | logistic +0.456 (46%) | best fixed +0.383 (38%) | per-dataset +0.459 (46%) | oracle +0.536 (54%)
+      qrecc    router +0.305 (31%) | logistic +0.317 (32%) | best fixed +0.339 (34%) | per-dataset +0.339 (34%) | oracle +0.442 (44%)
+
+=== SAFE goal (lambda 2.5, action costs {'Serve': 0.0, 'Rewrite': 0.1, 'Search': 0.08, 'Decompose': 0.15, 'Clarify': 0.2, 'Abstain': 0.0}): a wrong answer costs 2.5 correct ones
+    unseen questions, 5-fold grouped CV
+   policy         utility  correct   wrong  answered   actions chosen
+   router          -0.042    11.5%    5.8%     17.4%   Abstain 77%, Serve 12%, Search 7%, Rewrite 2%, Decompose 1%
+   hand-set        -0.440    31.2%   25.2%     56.4%   Clarify 36%, Decompose 23%, Serve 22%, Search 17%, Rewrite 2%
+   logistic         0.062    13.9%    2.6%     16.6%   Abstain 83%, Serve 10%, Clarify 4%, Search 1%
+   best fixed       0.000     0.0%    0.0%      0.0%   Abstain 100%
+   per-dataset     -0.004     4.2%    1.2%      5.5%   Abstain 92%, Clarify 8%
+   oracle           0.406    43.1%    0.0%     43.1%   Serve 67%, Abstain 13%, Search 9%, Decompose 5%, Clarify 4%, Rewrite 2%
+   always Serve    -0.243    23.4%   19.1%     42.5%   Serve 100%
+   always Rewrite   -0.391    27.3%   22.6%     49.8%   Rewrite 100%
+   always Search   -0.381    28.7%   23.5%     52.2%   Search 100%
+   always Decompose   -0.584    24.0%   27.0%     51.0%   Decompose 100%
+   always Clarify   -0.373    30.8%   19.3%     50.1%   Clarify 100%
+   always Abstain    0.000     0.0%    0.0%      0.0%   Abstain 100%
+   router - best fixed   -0.042 utility per question, 95% CI [-0.057, -0.026]  router worse
+   router - per-dataset  -0.037 utility per question, 95% CI [-0.054, -0.021]  router worse
+   router - logistic     -0.103 utility per question, 95% CI [-0.118, -0.089]  router worse
+   router - hand-set     +0.398 utility per question, 95% CI [+0.372, +0.425]  router better
+   per dataset (utility; correct):
+      2wiki    router -0.064 (5%) | logistic +0.038 (13%) | best fixed +0.000 (0%) | per-dataset +0.000 (0%) | oracle +0.334 (35%)
+      ambigqa  router -0.053 (16%) | logistic +0.092 (25%) | best fixed +0.000 (0%) | per-dataset -0.021 (21%) | oracle +0.623 (66%)
+      musique  router -0.066 (2%) | logistic -0.013 (2%) | best fixed +0.000 (0%) | per-dataset +0.000 (0%) | oracle +0.152 (16%)
+      popqa    router +0.139 (28%) | logistic +0.197 (26%) | best fixed +0.000 (0%) | per-dataset +0.000 (0%) | oracle +0.520 (54%)
+      qrecc    router -0.171 (7%) | logistic -0.010 (3%) | best fixed +0.000 (0%) | per-dataset +0.000 (0%) | oracle +0.402 (44%)
+
+=== how the router trades answers for safety (action costs on; unseen questions)
+    lambda |   router: correct/wrong/answered |                 best fixed |                   logistic
+       1.0 |          21.7%/14.1%/36% u+0.053 |    23.4%/19.1%/42% u+0.043 |     21.0%/7.4%/28% u+0.116
+       2.5 |           11.5%/5.8%/17% u-0.042 |       0.0%/0.0%/0% u+0.000 |     13.9%/2.6%/17% u+0.062
+       5.0 |             4.7%/1.2%/6% u-0.015 |       0.0%/0.0%/0% u+0.000 |       8.0%/0.8%/9% u+0.034
+      10.0 |             1.5%/0.2%/2% u-0.007 |       0.0%/0.0%/0% u+0.000 |       3.0%/0.2%/3% u+0.013
+
+=== what the router believes (unseen questions)
+   P(outcome of Serve) log-loss, router   : 0.5171   (lower is better)
+   P(outcome of Serve) log-loss, hand-set : 0.9094   (lower is better)
+   P(outcome of Serve) log-loss, logistic : 0.3032   (lower is better)
+   does the posterior find each weak cause label? AUROC (0.5 = chance, 1 = perfect)
+      Ambiguity          pooled 0.55   within a dataset 0.55
+      ContextDependence  pooled 0.86   within a dataset 0.82
+      ParametricGap      pooled 0.83   within a dataset 0.82
+      ReasoningLoad      pooled 0.91   (label constant inside every dataset: pooled AUROC = telling datasets apart)
+      EvidenceGap        pooled 0.76   within a dataset 0.72
+
+=== leave one dataset out: train on 4 benchmarks, test on the 5th (a new kind of question)
+   2wiki    accuracy  router +0.252 (25%) | hand-set +0.239 (24%) | logistic +0.279 (28%) | best fixed +0.198 (20%) | oracle +0.354 (35%)
+   2wiki    safe      router -0.047 (3%) | hand-set -0.524 (24%) | logistic +0.018 (15%) | best fixed +0.000 (0%) | oracle +0.334 (35%)
+   ambigqa  accuracy  router +0.453 (45%) | hand-set +0.514 (51%) | logistic +0.501 (50%) | best fixed +0.541 (54%) | oracle +0.661 (66%)
+   ambigqa  safe      router -0.027 (13%) | hand-set -0.205 (50%) | logistic +0.038 (19%) | best fixed +0.000 (0%) | oracle +0.623 (66%)
+   musique  accuracy  router +0.094 (9%) | hand-set +0.086 (9%) | logistic +0.111 (11%) | best fixed +0.081 (8%) | oracle +0.161 (16%)
+   musique  safe      router -0.230 (5%) | hand-set -0.564 (9%) | logistic -0.026 (3%) | best fixed +0.000 (0%) | oracle +0.152 (16%)
+   popqa    accuracy  router +0.407 (41%) | hand-set +0.388 (39%) | logistic +0.439 (44%) | best fixed +0.383 (38%) | oracle +0.536 (54%)
+   popqa    safe      router +0.088 (12%) | hand-set -0.228 (43%) | logistic +0.119 (19%) | best fixed +0.000 (0%) | oracle +0.520 (54%)
+   qrecc    accuracy  router +0.243 (24%) | hand-set +0.334 (33%) | logistic +0.211 (21%) | best fixed +0.339 (34%) | oracle +0.442 (44%)
+   qrecc    safe      router -0.162 (7%) | hand-set -0.697 (31%) | logistic -0.017 (3%) | best fixed +0.000 (0%) | oracle +0.402 (44%)
+
+Notes: Clarify assumes a user who always answers the clarifying question clearly (upper bound). 'per-dataset' is told the benchmark name, which a real system is not.

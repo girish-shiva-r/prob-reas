@@ -1,0 +1,169 @@
+7920 graded questions, 5 datasets; every action's real outcome is known for each; label noise assumed 0.05
+
+fold seed 0 in full (other seeds: key differences at the end)
+   prior strength alpha per fold: [10.0, 30.0, 30.0, 1.0, 30.0]; EM restart spread (real data): [0.054, 0.025, 0.018, 0.145, 0.027]
+   guess-dataset classifier names the right benchmark for 78% of questions
+
+=== ALL ACTIONS | most correct answers (lambda 0, no costs)
+   policy           utility  correct   wrong  answered   actions chosen
+   router             0.339    33.9%   28.3%     62.1%   Clarify 49%, Decompose 35%, Search 10%, Serve 5%, Rewrite 1%
+   hand-set           0.311    31.1%   24.4%     55.6%   Clarify 61%, Decompose 26%, Serve 13%
+   logistic           0.343    34.3%   27.7%     62.1%   Clarify 35%, Decompose 27%, Search 22%, Serve 9%, Rewrite 6%
+   logistic-disc      0.342    34.2%   27.9%     62.1%   Clarify 34%, Decompose 28%, Search 22%, Serve 9%, Rewrite 6%
+   guess-dataset      0.325    32.5%   24.6%     57.1%   Clarify 36%, Search 26%, Rewrite 19%, Decompose 19%
+   best fixed         0.308    30.8%   19.3%     50.1%   Clarify 100%
+   per-dataset        0.336    33.6%   23.5%     57.0%   Clarify 39%, Rewrite 20%, Search 20%, Decompose 20%
+   oracle             0.431    43.1%   13.2%     56.3%   Serve 80%, Search 6%, Decompose 5%, Rewrite 5%, Clarify 4%
+   always Serve       0.234    23.4%   19.1%     42.5%   Serve 100%
+   always Rewrite     0.273    27.3%   22.6%     49.8%   Rewrite 100%
+   always Search      0.287    28.7%   23.5%     52.2%   Search 100%
+   always Decompose    0.240    24.0%   27.0%     51.0%   Decompose 100%
+   always Clarify     0.308    30.8%   19.3%     50.1%   Clarify 100%
+   always Abstain     0.000     0.0%    0.0%      0.0%   Abstain 100%
+   router - best fixed     +0.031 per question, 95% CI [+0.025, +0.036]  router better
+   router - guess-dataset  +0.014 per question, 95% CI [+0.008, +0.020]  router better
+   router - per-dataset    +0.003 per question, 95% CI [-0.003, +0.009]  no clear difference
+   router - logistic       -0.005 per question, 95% CI [-0.010, +0.000]  no clear difference
+   router - logistic-disc  -0.004 per question, 95% CI [-0.009, +0.001]  no clear difference
+   router - hand-set       +0.027 per question, 95% CI [+0.022, +0.032]  router better
+   per dataset, utility (correct) - exploratory, not corrected for multiple comparisons:
+      2wiki    router +0.288 (29%) | logistic +0.296 (30%) | guess-dataset +0.240 (24%) | best fixed +0.198 (20%) | per-dataset +0.241 (24%) | oracle +0.354 (35%)
+      ambigqa  router +0.532 (53%) | logistic +0.531 (53%) | guess-dataset +0.509 (51%) | best fixed +0.541 (54%) | per-dataset +0.541 (54%) | oracle +0.661 (66%)
+      musique  router +0.106 (11%) | logistic +0.116 (12%) | guess-dataset +0.091 (9%) | best fixed +0.081 (8%) | per-dataset +0.099 (10%) | oracle +0.161 (16%)
+      popqa    router +0.446 (45%) | logistic +0.456 (46%) | guess-dataset +0.452 (45%) | best fixed +0.383 (38%) | per-dataset +0.459 (46%) | oracle +0.536 (54%)
+      qrecc    router +0.320 (32%) | logistic +0.317 (32%) | guess-dataset +0.332 (33%) | best fixed +0.339 (34%) | per-dataset +0.339 (34%) | oracle +0.442 (44%)
+
+=== ALL ACTIONS | safe (lambda 2.5, action costs {'Serve': 0.0, 'Rewrite': 0.1, 'Search': 0.08, 'Decompose': 0.15, 'Clarify': 0.2, 'Abstain': 0.0}): a wrong answer costs 2.5 correct ones
+   policy           utility  correct   wrong  answered   actions chosen
+   router             0.002    12.1%    4.4%     16.5%   Abstain 80%, Serve 15%, Clarify 3%
+   hand-set          -0.440    31.2%   25.2%     56.4%   Clarify 36%, Decompose 23%, Serve 22%, Search 17%, Rewrite 2%
+   logistic           0.062    13.9%    2.6%     16.6%   Abstain 83%, Serve 10%, Clarify 4%, Search 1%
+   logistic-disc      0.054    14.4%    2.9%     17.3%   Abstain 81%, Serve 9%, Clarify 7%, Search 2%, Decompose 1%
+   guess-dataset     -0.010     4.2%    1.5%      5.7%   Abstain 93%, Clarify 7%
+   best fixed         0.000     0.0%    0.0%      0.0%   Abstain 100%
+   per-dataset       -0.004     4.2%    1.2%      5.5%   Abstain 92%, Clarify 8%
+   oracle             0.406    43.1%    0.0%     43.1%   Serve 67%, Abstain 13%, Search 9%, Decompose 5%, Clarify 4%, Rewrite 2%
+   always Serve      -0.243    23.4%   19.1%     42.5%   Serve 100%
+   always Rewrite    -0.391    27.3%   22.6%     49.8%   Rewrite 100%
+   always Search     -0.381    28.7%   23.5%     52.2%   Search 100%
+   always Decompose   -0.584    24.0%   27.0%     51.0%   Decompose 100%
+   always Clarify    -0.373    30.8%   19.3%     50.1%   Clarify 100%
+   always Abstain     0.000     0.0%    0.0%      0.0%   Abstain 100%
+   router - best fixed     +0.002 per question, 95% CI [-0.012, +0.016]  no clear difference
+   router - guess-dataset  +0.012 per question, 95% CI [-0.003, +0.028]  no clear difference
+   router - per-dataset    +0.007 per question, 95% CI [-0.009, +0.022]  no clear difference
+   router - logistic       -0.059 per question, 95% CI [-0.073, -0.045]  router worse
+   router - logistic-disc  -0.052 per question, 95% CI [-0.065, -0.038]  router worse
+   router - hand-set       +0.442 per question, 95% CI [+0.417, +0.472]  router better
+   per dataset, utility (correct) - exploratory, not corrected for multiple comparisons:
+      2wiki    router -0.015 (8%) | logistic +0.038 (13%) | guess-dataset -0.011 (0%) | best fixed +0.000 (0%) | per-dataset +0.000 (0%) | oracle +0.334 (35%)
+      ambigqa  router -0.009 (17%) | logistic +0.092 (25%) | guess-dataset -0.011 (16%) | best fixed +0.000 (0%) | per-dataset -0.021 (21%) | oracle +0.623 (66%)
+      musique  router -0.072 (4%) | logistic -0.013 (2%) | guess-dataset -0.014 (0%) | best fixed +0.000 (0%) | per-dataset +0.000 (0%) | oracle +0.152 (16%)
+      popqa    router +0.187 (26%) | logistic +0.197 (26%) | guess-dataset -0.009 (2%) | best fixed +0.000 (0%) | per-dataset +0.000 (0%) | oracle +0.520 (54%)
+      qrecc    router -0.084 (5%) | logistic -0.010 (3%) | guess-dataset -0.006 (2%) | best fixed +0.000 (0%) | per-dataset +0.000 (0%) | oracle +0.402 (44%)
+
+=== NO CLARIFY | most correct answers (lambda 0, no costs)
+   policy           utility  correct   wrong  answered   actions chosen
+   router             0.314    31.4%   30.7%     62.1%   Decompose 38%, Serve 24%, Search 22%, Rewrite 16%
+   hand-set           0.288    28.8%   29.4%     58.2%   Decompose 62%, Serve 27%, Rewrite 11%
+   logistic           0.318    31.8%   30.1%     61.9%   Search 33%, Decompose 29%, Rewrite 22%, Serve 16%
+   logistic-disc      0.319    31.9%   30.2%     62.0%   Search 32%, Decompose 30%, Rewrite 22%, Serve 16%
+   guess-dataset      0.298    29.8%   27.4%     57.2%   Search 45%, Rewrite 36%, Decompose 19%
+   best fixed         0.287    28.7%   23.5%     52.2%   Search 100%
+   per-dataset        0.302    30.2%   27.2%     57.5%   Search 40%, Rewrite 39%, Decompose 20%
+   oracle             0.391    39.1%   15.3%     54.3%   Serve 84%, Search 6%, Decompose 5%, Rewrite 5%
+   router - best fixed     +0.027 per question, 95% CI [+0.020, +0.034]  router better
+   router - guess-dataset  +0.016 per question, 95% CI [+0.010, +0.022]  router better
+   router - per-dataset    +0.012 per question, 95% CI [+0.006, +0.018]  router better
+   router - logistic       -0.004 per question, 95% CI [-0.009, +0.001]  no clear difference
+   router - logistic-disc  -0.004 per question, 95% CI [-0.009, +0.000]  no clear difference
+   router - hand-set       +0.027 per question, 95% CI [+0.021, +0.033]  router better
+
+=== NO CLARIFY | safe (lambda 2.5, action costs {'Serve': 0.0, 'Rewrite': 0.1, 'Search': 0.08, 'Decompose': 0.15, 'Clarify': 0.2, 'Abstain': 0.0}): a wrong answer costs 2.5 correct ones
+   policy           utility  correct   wrong  answered   actions chosen
+   router             0.011    11.4%    4.1%     15.5%   Abstain 82%, Serve 16%, Search 1%
+   hand-set          -0.423    28.7%   25.8%     54.4%   Serve 33%, Search 28%, Decompose 24%, Abstain 9%, Rewrite 7%
+   logistic           0.052    12.1%    2.6%     14.7%   Abstain 85%, Serve 12%, Search 2%
+   logistic-disc      0.042    11.2%    2.7%     13.9%   Abstain 85%, Serve 11%, Search 2%, Decompose 2%
+   guess-dataset      0.000     0.0%    0.0%      0.0%   Abstain 100%
+   best fixed         0.000     0.0%    0.0%      0.0%   Abstain 100%
+   per-dataset        0.000     0.0%    0.0%      0.0%   Abstain 100%
+   oracle             0.374    39.1%    0.0%     39.1%   Serve 69%, Abstain 15%, Search 9%, Decompose 5%, Rewrite 2%
+   router - best fixed     +0.011 per question, 95% CI [-0.003, +0.024]  no clear difference
+   router - guess-dataset  +0.011 per question, 95% CI [-0.003, +0.024]  no clear difference
+   router - per-dataset    +0.011 per question, 95% CI [-0.003, +0.024]  no clear difference
+   router - logistic       -0.041 per question, 95% CI [-0.054, -0.028]  router worse
+   router - logistic-disc  -0.031 per question, 95% CI [-0.043, -0.019]  router worse
+   router - hand-set       +0.433 per question, 95% CI [+0.407, +0.461]  router better
+
+=== how much do the hand-set action costs decide the safe goal? (lambda 2.5; sensitivity, not selection)
+   costs x1.0 router +0.002 (correct 12%, wrong 4.4%) | logistic +0.062 (correct 14%, wrong 2.6%) | best fixed +0.000 (correct 0%, wrong 0.0%) | oracle +0.406 (correct 43%, wrong 0.0%)
+   costs x0.5 router +0.007 (correct 14%, wrong 4.7%) | logistic +0.066 (correct 15%, wrong 3.0%) | best fixed +0.000 (correct 0%, wrong 0.0%) | oracle +0.418 (correct 43%, wrong 0.0%)
+   costs x0.0 router +0.026 (correct 17%, wrong 5.6%) | logistic +0.077 (correct 16%, wrong 3.4%) | best fixed +0.000 (correct 0%, wrong 0.0%) | oracle +0.431 (correct 43%, wrong 0.0%)
+
+=== the router trading answers for safety (action costs on)
+    lambda |   router: correct/wrong/answered |                 best fixed |                   logistic
+       1.0 |          20.0%/11.4%/31% u+0.072 |    23.4%/19.1%/42% u+0.043 |     21.0%/7.4%/28% u+0.116
+       2.5 |           12.1%/4.4%/17% u+0.002 |       0.0%/0.0%/0% u+0.000 |     13.9%/2.6%/17% u+0.062
+       5.0 |             6.8%/1.8%/9% u-0.024 |       0.0%/0.0%/0% u+0.000 |       8.0%/0.8%/9% u+0.034
+      10.0 |             3.8%/0.7%/4% u-0.033 |       0.0%/0.0%/0% u+0.000 |       3.0%/0.2%/3% u+0.013
+
+=== P(outcome of Serve) on unseen questions: calibration (ECE of P(Wrong), lower = better calibrated) and sharpness (log-loss)
+   router         log-loss 0.4817   ECE 0.0204   P(Wrong) range of the 10% safest / riskiest: 0.012 / 0.527
+   hand-set       log-loss 0.9094   ECE 0.0576   P(Wrong) range of the 10% safest / riskiest: 0.078 / 0.209
+   logistic-disc  log-loss 0.3839   ECE 0.0123   P(Wrong) range of the 10% safest / riskiest: 0.002 / 0.597
+   logistic       log-loss 0.3032   ECE 0.0140   P(Wrong) range of the 10% safest / riskiest: 0.003 / 0.619
+   (logistic-disc sees only the router's discretised inputs: router vs logistic-disc = cost of the 5-cause bottleneck; logistic-disc vs logistic = cost of the cut-offs)
+
+=== does the posterior find each weak cause label? AUROC on unseen questions (0.5 = chance)
+   cause              posterior  best single signal  dataset only   (single signal used)
+   Ambiguity               0.55                0.53          0.48   (name_collision_count)
+   ContextDependence       0.86                0.89          0.99   (HistoryCandidates != None)
+   ParametricGap           0.80                0.80          0.66   (closed_book_p_idk)
+   ReasoningLoad           0.90                0.82          1.00   (MultiHopForm != Single)
+   EvidenceGap             0.76                0.81          0.63   (grounded_p_idk)
+   AmbigQA, Ambiguity label 1: router picks Clarify for 64.6%
+   AmbigQA, Ambiguity label 0: router picks Clarify for 63.5%
+   of the router's Clarify picks, 73% have exactly Serve's outcome (on PopQA/MuSiQue/2Wiki the simulated Clarify answer IS the Serve answer)
+
+=== key differences across fold seeds [0, 1, 2]: router minus baseline, utility per question (accuracy goal: x100 = points of accuracy)
+   all actions  accuracy  vs best fixed     mean +0.0303  sd 0.0011   CI above 0 in 3/3 seeds, below 0 in 0/3
+   all actions  accuracy  vs guess-dataset  mean +0.0138  sd 0.0013   CI above 0 in 3/3 seeds, below 0 in 0/3
+   all actions  accuracy  vs per-dataset    mean +0.0027  sd 0.0011   CI above 0 in 0/3 seeds, below 0 in 0/3
+   all actions  accuracy  vs logistic       mean -0.0055  sd 0.0006   CI above 0 in 0/3 seeds, below 0 in 2/3
+   all actions  accuracy  vs logistic-disc  mean -0.0051  sd 0.0009   CI above 0 in 0/3 seeds, below 0 in 2/3
+   all actions  accuracy  vs hand-set       mean +0.0264  sd 0.0015   CI above 0 in 3/3 seeds, below 0 in 0/3
+   all actions  safe      vs best fixed     mean -0.0015  sd 0.0043   CI above 0 in 0/3 seeds, below 0 in 0/3
+   all actions  safe      vs guess-dataset  mean +0.0109  sd 0.0047   CI above 0 in 0/3 seeds, below 0 in 0/3
+   all actions  safe      vs per-dataset    mean +0.0041  sd 0.0039   CI above 0 in 0/3 seeds, below 0 in 0/3
+   all actions  safe      vs logistic       mean -0.0624  sd 0.0044   CI above 0 in 0/3 seeds, below 0 in 3/3
+   all actions  safe      vs logistic-disc  mean -0.0533  sd 0.0031   CI above 0 in 0/3 seeds, below 0 in 3/3
+   all actions  safe      vs hand-set       mean +0.4396  sd 0.0023   CI above 0 in 3/3 seeds, below 0 in 0/3
+   no Clarify   accuracy  vs best fixed     mean +0.0274  sd 0.0003   CI above 0 in 3/3 seeds, below 0 in 0/3
+   no Clarify   accuracy  vs guess-dataset  mean +0.0162  sd 0.0002   CI above 0 in 3/3 seeds, below 0 in 0/3
+   no Clarify   accuracy  vs per-dataset    mean +0.0120  sd 0.0003   CI above 0 in 3/3 seeds, below 0 in 0/3
+   no Clarify   accuracy  vs logistic       mean -0.0049  sd 0.0008   CI above 0 in 0/3 seeds, below 0 in 1/3
+   no Clarify   accuracy  vs logistic-disc  mean -0.0051  sd 0.0008   CI above 0 in 0/3 seeds, below 0 in 2/3
+   no Clarify   accuracy  vs hand-set       mean +0.0270  sd 0.0007   CI above 0 in 3/3 seeds, below 0 in 0/3
+   no Clarify   safe      vs best fixed     mean +0.0060  sd 0.0035   CI above 0 in 0/3 seeds, below 0 in 0/3
+   no Clarify   safe      vs guess-dataset  mean +0.0060  sd 0.0035   CI above 0 in 0/3 seeds, below 0 in 0/3
+   no Clarify   safe      vs per-dataset    mean +0.0060  sd 0.0035   CI above 0 in 0/3 seeds, below 0 in 0/3
+   no Clarify   safe      vs logistic       mean -0.0459  sd 0.0036   CI above 0 in 0/3 seeds, below 0 in 3/3
+   no Clarify   safe      vs logistic-disc  mean -0.0323  sd 0.0021   CI above 0 in 0/3 seeds, below 0 in 3/3
+   no Clarify   safe      vs hand-set       mean +0.4311  sd 0.0022   CI above 0 in 3/3 seeds, below 0 in 0/3
+
+=== leave one dataset out: train on 4 benchmarks, test on the 5th (a new kind of question)
+   2wiki    accuracy  router +0.264 (26%) | hand-set +0.239 (24%) | logistic +0.279 (28%) | guess-dataset +0.204 (20%) | best fixed +0.198 (20%) | oracle +0.354 (35%)
+   2wiki    safe      router -0.040 (4%) | hand-set -0.524 (24%) | logistic +0.018 (15%) | guess-dataset +0.000 (0%) | best fixed +0.000 (0%) | oracle +0.334 (35%)
+   ambigqa  accuracy  router +0.506 (51%) | hand-set +0.514 (51%) | logistic +0.501 (50%) | guess-dataset +0.471 (47%) | best fixed +0.541 (54%) | oracle +0.661 (66%)
+   ambigqa  safe      router -0.012 (14%) | hand-set -0.205 (50%) | logistic +0.038 (19%) | guess-dataset +0.000 (0%) | best fixed +0.000 (0%) | oracle +0.623 (66%)
+   musique  accuracy  router +0.107 (11%) | hand-set +0.086 (9%) | logistic +0.111 (11%) | guess-dataset +0.087 (9%) | best fixed +0.081 (8%) | oracle +0.161 (16%)
+   musique  safe      router -0.121 (4%) | hand-set -0.564 (9%) | logistic -0.026 (3%) | guess-dataset +0.000 (0%) | best fixed +0.000 (0%) | oracle +0.152 (16%)
+   popqa    accuracy  router +0.411 (41%) | hand-set +0.388 (39%) | logistic +0.439 (44%) | guess-dataset +0.393 (39%) | best fixed +0.383 (38%) | oracle +0.536 (54%)
+   popqa    safe      router +0.125 (28%) | hand-set -0.228 (43%) | logistic +0.119 (19%) | guess-dataset +0.000 (0%) | best fixed +0.000 (0%) | oracle +0.520 (54%)
+   qrecc    accuracy  router +0.291 (29%) | hand-set +0.334 (33%) | logistic +0.211 (21%) | guess-dataset +0.320 (32%) | best fixed +0.339 (34%) | oracle +0.442 (44%)
+   qrecc    safe      router -0.444 (24%) | hand-set -0.697 (31%) | logistic -0.017 (3%) | guess-dataset +0.000 (0%) | best fixed +0.000 (0%) | oracle +0.402 (44%)
+   POOLED   accuracy  router +0.316 (31.6%) | hand-set +0.312 (31.2%) | logistic +0.309 (30.9%) | guess-dataset +0.295 (29.5%) | best fixed +0.308 (30.8%) | oracle +0.431 (43.1%)
+   POOLED   safe      router -0.095 (14.9%) | hand-set -0.441 (31.3%) | logistic +0.027 (11.8%) | guess-dataset +0.000 (0.0%) | best fixed +0.000 (0.0%) | oracle +0.406 (43.1%)
+
+Notes: Clarify's simulated user always answers with the gold reading (an oracle upper bound): see the 'NO CLARIFY' tables. 'per-dataset' is told the benchmark, which a real system is not. These results were seen while choosing design 2 of the action model (post hoc); a fresh, untouched test set is the confirmatory check.

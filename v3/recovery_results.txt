@@ -1,29 +1,38 @@
-truth differs from the hand-set guesses by 0.085 (mean |difference| per table entry), action effects by 0.058
+truth differs from the hand-set guesses by 0.113 (mean |difference| per table entry), action effects by 0.113
 
 setting                                        table err cause acc  log-loss   agree  regret  effects
 -----------------------------------------------------------------------------------------------------
-TRUE numbers (best possible)                       0.000     97.6%    0.4773  100.0%   0.000    0.000
-hand-set guesses, no learning                      0.085     96.0%    0.5645   70.8%   0.061    0.058
--- weak cause labels on 0% of rows (8000 training questions) --
-   alpha 0.0   hand-set start   ( 56 it)           0.152     97.5%    0.4878   94.0%   0.005    0.048
-   alpha 0.0   random start     (150 it)           0.379     38.1%    0.4904   79.5%   0.036    0.215
-   alpha 5.0   hand-set start   ( 54 it)           0.053     97.5%    0.4805   96.0%   0.002    0.045
-   alpha 5.0   random start     (150 it)           0.202     50.5%    0.4923   80.5%   0.037    0.150
-   alpha 50.0  hand-set start   ( 28 it)           0.057     97.5%    0.4813   95.5%   0.003    0.047
-   alpha 50.0  random start     (150 it)           0.131     56.1%    0.4977   87.0%   0.031    0.158
-   PIPELINE: alpha by CV = 20.0 + 4 restarts       0.054     97.5%    0.4804   96.2%   0.002    0.046
-      distance between restarts: 0.1224
--- weak cause labels on 30% of rows (8000 training questions) --
-   alpha 0.0   hand-set start   ( 34 it)           0.141     97.5%    0.4846   97.2%   0.003    0.049
-   alpha 0.0   random start     ( 48 it)           0.143     97.5%    0.4852   97.0%   0.004    0.048
-   alpha 5.0   hand-set start   ( 27 it)           0.049     97.6%    0.4800   98.0%   0.001    0.052
-   alpha 5.0   random start     ( 41 it)           0.049     97.6%    0.4800   98.0%   0.001    0.052
-   alpha 50.0  hand-set start   ( 18 it)           0.053     97.5%    0.4803   97.8%   0.002    0.052
-   alpha 50.0  random start     ( 26 it)           0.053     97.5%    0.4803   97.8%   0.002    0.052
-   PIPELINE: alpha by CV = 20.0 + 4 restarts       0.050     97.5%    0.4795   98.5%   0.001    0.052
+TRUE numbers (best possible)                       0.000     93.8%    0.7252  100.0%   0.000    0.000
+hand-set guesses, no learning                      0.113     88.8%    0.8023   58.2%   0.116    0.113
+-- weak cause labels: none (8000 training questions) --
+   alpha 0.0   hand-set start   ( 34 it)           0.101     93.8%    0.7263   94.0%   0.007    0.116
+   alpha 0.0   random start     ( 69 it)           0.279     61.1%    0.7268   89.2%   0.016    0.289
+   alpha 5.0   hand-set start   ( 25 it)           0.061     93.7%    0.7271   92.5%   0.006    0.068
+   alpha 5.0   random start     ( 33 it)           0.207     61.1%    0.7273   89.0%   0.010    0.204
+   alpha 50.0  hand-set start   ( 15 it)           0.073     93.7%    0.7299   89.5%   0.011    0.081
+   alpha 50.0  random start     ( 92 it)           0.073     93.7%    0.7299   89.2%   0.011    0.081
+   PIPELINE: alpha by CV = 5.0 + 4 restarts        0.061     93.7%    0.7271   92.5%   0.006    0.068
+      distance between restarts: 0.2179
+-- weak cause labels: 30% of rows, every cause (8000 training questions) --
+   alpha 0.0   hand-set start   ( 39 it)           0.102     93.8%    0.7305   88.0%   0.011    0.119
+   alpha 0.0   random start     ( 60 it)           0.103     93.7%    0.7304   88.2%   0.010    0.120
+   alpha 5.0   hand-set start   ( 18 it)           0.060     93.7%    0.7302   88.2%   0.010    0.069
+   alpha 5.0   random start     ( 26 it)           0.060     93.7%    0.7302   88.2%   0.010    0.069
+   alpha 50.0  hand-set start   ( 12 it)           0.071     93.8%    0.7322   87.8%   0.011    0.080
+   alpha 50.0  random start     ( 18 it)           0.071     93.8%    0.7322   87.8%   0.011    0.080
+   PIPELINE: alpha by CV = 5.0 + 4 restarts        0.060     93.7%    0.7302   88.2%   0.010    0.069
+      distance between restarts: 0.1437
+-- weak cause labels: OUR DATA's pattern (8000 training questions) --
+   alpha 0.0   hand-set start   ( 28 it)           0.084     93.7%    0.7275   92.0%   0.006    0.096
+   alpha 0.0   random start     ( 44 it)           0.086     93.7%    0.7279   92.2%   0.005    0.099
+   alpha 5.0   hand-set start   ( 18 it)           0.051     93.8%    0.7272   92.5%   0.003    0.057
+   alpha 5.0   random start     ( 27 it)           0.051     93.8%    0.7272   92.5%   0.003    0.057
+   alpha 50.0  hand-set start   ( 12 it)           0.068     93.8%    0.7298   89.2%   0.009    0.076
+   alpha 50.0  random start     ( 19 it)           0.068     93.8%    0.7298   89.2%   0.009    0.076
+   PIPELINE: alpha by CV = 5.0 + 4 restarts        0.051     93.8%    0.7272   92.5%   0.003    0.057
       distance between restarts: 0.0001
 
-How much data? (weak labels on 30%, alpha by CV, hand-set start)
-   n = 1000   (alpha 20.0)                         0.063     97.4%    0.4878   91.2%   0.010    0.052
-   n = 3000   (alpha 5.0)                          0.054     97.5%    0.4849   95.0%   0.006    0.049
-   n = 8000   (alpha 20.0)                         0.051     97.5%    0.4810   98.5%   0.001    0.068
+How much data? (our data's label pattern, alpha by CV, hand-set start)
+   n = 1000   (alpha 5.0)                          0.086     93.8%    0.7318   83.5%   0.016    0.095
+   n = 3000   (alpha 5.0)                          0.073     93.6%    0.7316   84.0%   0.019    0.082
+   n = 8000   (alpha 5.0)                          0.051     93.7%    0.7265   91.2%   0.004    0.058

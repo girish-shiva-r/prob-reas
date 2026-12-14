@@ -13,3 +13,7 @@ kb/wiki_cache.jsonl
 *.pptx
 *.pdf
 .env
+
+# duplicates / rebuildable (see kaggle output/)
+v3/labels_v3_raw.jsonl
+title_index.tsv.gz

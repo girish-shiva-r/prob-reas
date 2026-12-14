@@ -3,12 +3,12 @@ import ber_v3 as B
 
 L = ["# Bayesian Epistemic Routing v3: node specification", "",
      "Generated from `ber_v3.py` by `make_spec.py`. All numbers are expert priors, to be learned.", ""]
-L += ["## Causes (9, hidden, Low/High)", "", "| Cause | Parents | Prior / noisy-OR | Fixed by | Training label |", "|---|---|---|---|---|"]
+L += [f"## Causes ({len(B.CAUSES)}, hidden, Low/High)", "", "| Cause | Parents | Prior / noisy-OR | Fixed by | Training label |", "|---|---|---|---|---|"]
 for c, s in B.CAUSES.items():
     pri = f"P(High) = {s['prior']}" if "prior" in s else "leak " + str(s["noisy_or"]["leak"]) + ", " + \
         ", ".join(f"{p} {v}" for p, v in s["noisy_or"].items() if p != "leak")
     L.append(f"| **{c}**: {s['desc']} | {', '.join(B.cause_parents(c)) or '-'} | {pri} | {s['fix']} | {s['weak_label']} |")
-L += ["", "## Symptoms (22, observed)", "", "| Tier | Symptom | States | Parents | How it is measured |", "|---|---|---|---|---|"]
+L += ["", f"## Symptoms ({len(B.SYMPTOMS)}, observed)", "", "| Tier | Symptom | States | Parents | How it is measured |", "|---|---|---|---|---|"]
 for n, s in B.SYMPTOMS.items():
     L.append(f"| {s['tier']} | **{n}** | {' / '.join(s['states'])} | {', '.join(s['parents'])} | {s['measure']} |")
 L += ["", "Tier cost (utility units): " + ", ".join(f"tier {k}: {v}" for k, v in B.TIER_COST.items()), ""]
@@ -20,15 +20,21 @@ L += ["", "## Outcome (answer model)", "", f"States {B.OUTCOME_STATES}; parents 
 L += [f"- {p}: {v}" for p, v in B.OUTCOME["effects"].items()]
 L += [f"- interaction {' & '.join(ps)}: {v}" for ps, v in B.OUTCOME["interactions"]]
 E = B.HANDSET_EFFECTS
-L += ["", "## Decision (6 actions) as interventions", "",
-      "Every action except Serve/Abstain clears some question-side causes, then searches the web again, so the "
-      "3 evidence-side causes are drawn anew from the web tables below. The same Outcome table scores the result.", "",
+L += ["", "## Decision (6 actions)", "",
+      "Each action a in " + ", ".join(B.RUN_ACTIONS) + " has its own learned table P(Outcome after a | 5 causes, "
+      "HistoryCandidates), learned in the same EM as the rest (every action was run on every labelled question). "
+      "Why: the first design (below) let an action only CLEAR causes, so it could not represent an action that hurts "
+      "(Decompose on a simple question) and over-predicted Decompose (30% vs 23% correct on held-out questions).", "",
+      "The hand-set intervention model below is (1) the Dirichlet prior of those tables and (2) the model for "
+      "second rounds (SearchRounds / ClarifyRounds > 0), which the labelled data does not cover.", "",
+      "Intervention model: every action except Serve/Abstain clears some question-side causes, then searches the web "
+      "again, so the evidence-side cause (EvidenceGap) is drawn anew from the web tables below.", "",
       "| Action | Cost | Clears (P success) |", "|---|---|---|"]
 for a in B.ACTIONS:
     if a in ("Serve", "Abstain"):
         what = "nothing (answer now)" if a == "Serve" else "- (outcome = Abstain)"
     else:
-        what = ", ".join(f"{k.replace('@typed', ' (only if the relation implies a type)')} {v}" for k, v in E[a].items())
+        what = ", ".join(f"{k} {v}" for k, v in E[a].items()) or "nothing (its value is the fresh retrieval)"
     L.append(f"| **{a}** | {B.ACTION_COST[a]} | {what} |")
 L += ["", f"Clarify success is scaled by user fatigue {E['clarify_fatigue']}; each earlier clarifying question costs "
       f"{B.CLARIFY_EXTRA_COST} more.", "", "Web retrieval (noisy-OR; leak by SearchRounds):", ""]
@@ -45,7 +51,7 @@ L += ["", "## Utility (policy, not learned)", "",
       "3. The tables above are only a Dirichlet prior; its strength alpha is chosen by grouped cross-validation "
       "(alpha = 0 ignores them).",
       "4. EM from the hand-set start and random starts; the spread between starts is reported.",
-      "5. Action effects: MAP fit on questions where that action was actually run.",
+      "5. Action outcome tables: learned in the same MAP-EM; every action's result is also evidence about the causes.",
       "6. recovery_test.py checks all of this on data from a known 'true' network.", ""]
 open("NODE_SPEC_v3.md", "w").write("\n".join(L))
 print("NODE_SPEC_v3.md written")

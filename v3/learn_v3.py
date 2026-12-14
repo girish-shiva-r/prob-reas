@@ -18,8 +18,11 @@ What this file does instead
      hand-set numbers are ignored entirely.
   4. RESTARTS: EM is run from the hand-set values AND from random starting points; the spread of the
      results is reported. A large spread = that part of the network is not identified by the data.
-  5. ACTION EFFECTS are fitted (maximum likelihood with a weak Beta prior) on the questions where
-     that action was actually run.
+  5. ACTIONS: each action has its own outcome table P(outcome after the action | causes, history),
+     learned in the same EM from the questions where it was run (all of them). Every action's result is
+     also evidence about the causes. The hand-set "an action clears causes" model is only its prior.
+     (The first version fitted 14 "clearing" probabilities instead; it could not represent an action that
+     hurts, e.g. Decompose on a simple question, and over-predicted Decompose: 30% vs 23% correct.)
   6. LAMBDA is not learned (it is a policy). choose_lambda() picks it from a target risk:
      "at most X% of served answers may be wrong", using validation data.
 
@@ -48,7 +51,7 @@ ALPHAS = [0.0, 1.0, 3.0, 10.0, 30.0, 100.0]
 #  "labels": {"ReasoningLoad": 1, ...},          # weak cause labels (any subset, 0/1)
 #  "outcome": "Correct" | "Abstain" | "Wrong",   # what Serve produced (graded)
 #  "context": {"HistoryCandidates": "One", ...},
-#  "action": {"name": "Search", "outcome": "Correct"}   # optional: another action actually run
+#  "actions": [{"name": "Search", "outcome": "Correct"}, ...]   # optional: other actions actually run
 # }
 
 # ----------------------------------------------------------------------------- 1. cut-offs
@@ -62,7 +65,6 @@ RAW_SPEC = {
     "TitleDiversity":       ("title_diversity", +1, [1.5, 2.5]),
     "EntityCoverage":       ("entity_coverage", -1, [0.999, 0.001]),
     "Answerability":        ("answerability", -1, [0.7, 0.3]),
-    "EntityFamiliarity":    ("entity_logprob", -1, [-2.0, -4.0]),
     "ClosedBookConfidence": ("closed_book_p_idk", +1, [0.1, 0.5]),
     "GroundedConfidence":   ("grounded_p_idk", +1, [0.1, 0.5]),
 }
@@ -163,9 +165,7 @@ class Data:
         self.L = np.full((n, len(B.CAUSE_NAMES)), -1, dtype=int)
         self.Y = np.full(n, -1, dtype=int)
         self.ctx = {k: np.zeros(n, dtype=int) for k in B.CONTEXT}
-        self.typed = np.zeros(n, dtype=bool)
-        self.act = np.full(n, -1, dtype=int)
-        self.act_y = np.full(n, -1, dtype=int)
+        a_row, a_act, a_y = [], [], []          # one entry per (question, action run on it)
         self.groups = []
         for i, r in enumerate(rows):
             ev = discretize(r, cuts) if cuts is not None else r["symptoms"]
@@ -180,28 +180,32 @@ class Data:
             ctx = {**B.DEFAULT_CONTEXT, **r.get("context", {})}
             for k in B.CONTEXT:
                 self.ctx[k][i] = B.CONTEXT[k]["states"].index(ctx[k])
-            self.typed[i] = ev.get("SubjectTypeMatch") in ("Match", "Mismatch")
-            a = r.get("action")
-            if a:
+            for a in r.get("actions", []):
                 name, out = (a if isinstance(a, (list, tuple)) else (a["name"], a["outcome"]))
-                self.act[i] = B.ACTIONS.index(name)
-                self.act_y[i] = out if isinstance(out, int) else OUT_IDX[out]
+                a_row.append(i)
+                a_act.append(B.ACTIONS.index(name))
+                a_y.append(out if isinstance(out, int) else OUT_IDX[out])
             self.groups.append(r.get("group", r.get("id", i)))
         self.groups = np.array(self.groups, dtype=object)
+        self.a_row, self.a_act, self.a_y = (np.array(x, dtype=int) for x in (a_row, a_act, a_y))
+        self.a_h = self.ctx["HistoryCandidates"][self.a_row]
 
     def subset(self, idx):
         d = Data.__new__(Data)
         d.n = len(idx)
         d.X = {s: v[idx] for s, v in self.X.items()}
-        d.L, d.Y, d.typed = self.L[idx], self.Y[idx], self.typed[idx]
+        d.L, d.Y, d.groups = self.L[idx], self.Y[idx], self.groups[idx]
         d.ctx = {k: v[idx] for k, v in self.ctx.items()}
-        d.act, d.act_y, d.groups = self.act[idx], self.act_y[idx], self.groups[idx]
+        new = np.full(self.n, -1)
+        new[idx] = np.arange(len(idx))                      # idx has no repeats (folds, subsets)
+        keep = new[self.a_row] >= 0
+        d.a_row, d.a_act, d.a_y, d.a_h = new[self.a_row[keep]], self.a_act[keep], self.a_y[keep], self.a_h[keep]
         return d
 
 
 # ----------------------------------------------------------------------------- 3. EM with weak labels
 def log_joint(router, d: Data, use_labels=True, use_outcome=True):
-    """(n, 512): log P(cause combination, everything observed for the row)."""
+    """(n, 2^causes): log P(cause combination, everything observed for the row)."""
     lp = np.tile(router.log_prior, (d.n, 1))
     for s in B.SYMPTOM_NAMES:
         x = d.X[s]
@@ -219,6 +223,10 @@ def log_joint(router, d: Data, use_labels=True, use_outcome=True):
         m = d.Y >= 0
         if m.any():
             lp[m] += np.log(router.O.T[d.Y[m]])
+        for a, tab in router.AO.items():                   # each row has at most one result per action
+            m = d.a_act == B.ACTIONS.index(a)
+            if m.any():
+                lp[d.a_row[m]] += np.log(tab[d.a_h[m], :, d.a_y[m]])
     return lp
 
 
@@ -232,6 +240,11 @@ def _map(counts, prior_rows, alpha):
     tot = counts.sum(1, keepdims=True)
     out = (counts + alpha * prior_rows) / np.clip(tot + alpha, 1e-12, None)
     return np.where(tot + alpha > 1e-9, out, prior_rows)
+
+
+def _outcome_counts(q_rows, y):
+    """(2^causes, 3) expected counts of each outcome per cause combination."""
+    return (np.eye(3)[y].T @ q_rows).T
 
 
 def m_step(q, d: Data, prior: B.Params, alpha, effects):
@@ -253,7 +266,7 @@ def m_step(q, d: Data, prior: B.Params, alpha, effects):
         counts = np.zeros((n_cfg, k_states))
         if m.any():
             onehot = np.eye(k_states)[x[m]]                       # (n_obs, k)
-            per_z = onehot.T @ q[m]                               # (k, 512)
+            per_z = onehot.T @ q[m]                               # (k, 2^causes)
             for st in range(k_states):
                 counts[:, st] = np.bincount(B.PIDX[s], weights=per_z[st], minlength=n_cfg)
         symptom[s] = np.clip(_map(counts, prior.symptom[s], alpha), 1e-4, None)
@@ -267,7 +280,15 @@ def m_step(q, d: Data, prior: B.Params, alpha, effects):
             counts[:, st] = np.bincount(B.PIDX["Outcome"], weights=per_z[st], minlength=len(prior.outcome))
     outcome = np.clip(_map(counts, prior.outcome, alpha), 1e-4, None)
     outcome /= outcome.sum(1, keepdims=True)
-    return B.Params(cause, symptom, outcome, effects)
+    action_outcome = {}
+    for a, pr in prior.action_outcome.items():
+        tab = np.empty_like(pr)
+        for h in range(len(pr)):
+            m = (d.a_act == B.ACTIONS.index(a)) & (d.a_h == h)
+            counts = _outcome_counts(q[d.a_row[m]], d.a_y[m]) if m.any() else np.zeros_like(pr[h])
+            tab[h] = np.clip(_map(counts, pr[h], alpha), 1e-4, None)
+        action_outcome[a] = tab / tab.sum(2, keepdims=True)
+    return B.Params(cause, symptom, outcome, effects, action_outcome)
 
 
 def log_prior_density(P: B.Params, prior: B.Params, alpha):
@@ -277,6 +298,7 @@ def log_prior_density(P: B.Params, prior: B.Params, alpha):
             for c in B.CAUSE_NAMES)
     s += sum((alpha * prior.symptom[k] * np.log(P.symptom[k])).sum() for k in B.SYMPTOM_NAMES)
     s += (alpha * prior.outcome * np.log(P.outcome)).sum()
+    s += sum((alpha * prior.action_outcome[a] * np.log(P.action_outcome[a])).sum() for a in prior.action_outcome)
     return float(s)
 
 
@@ -306,7 +328,9 @@ def random_init(prior: B.Params, rng, concentration=None):
              for c, v in prior.cause.items()}
     symptom = {s: np.array([draw(row) for row in v]) for s, v in prior.symptom.items()}
     outcome = np.array([draw(row) for row in prior.outcome])
-    return B.Params(cause, symptom, outcome, prior.effects)
+    action_outcome = {a: np.array([[draw(row) for row in tab_h] for tab_h in v])
+                      for a, v in prior.action_outcome.items()}
+    return B.Params(cause, symptom, outcome, prior.effects, action_outcome)
 
 
 def fit_with_restarts(d, prior, alpha, n_random=4, seed=0, verbose=False):
@@ -327,10 +351,11 @@ def fit_with_restarts(d, prior, alpha, n_random=4, seed=0, verbose=False):
 
 
 def table_distance(P1: B.Params, P2: B.Params):
-    """Mean absolute difference over all symptom, cause and outcome table entries."""
+    """Mean absolute difference over all symptom, cause, outcome and action-outcome table entries."""
     diffs = [np.abs(P1.cause[c] - P2.cause[c]).ravel() for c in B.CAUSE_NAMES]
     diffs += [np.abs(P1.symptom[s] - P2.symptom[s]).ravel() for s in B.SYMPTOM_NAMES]
     diffs.append(np.abs(P1.outcome - P2.outcome).ravel())
+    diffs += [np.abs(B.Router(P1).AO[a] - B.Router(P2).AO[a]).ravel() for a in B.RUN_ACTIONS]
     return float(np.concatenate(diffs).mean())
 
 
@@ -371,122 +396,7 @@ def select_alpha(d: Data, prior, alphas=ALPHAS, k=5, seed=0, verbose=True):
     return best, res
 
 
-# ----------------------------------------------------------------------------- 5. action effects
-def _flatten(eff):
-    """Learnable effect probabilities as (path, value) pairs (clarify_fatigue['0'] stays 1)."""
-    out = []
-    for a in ("Rewrite", "Search", "Clarify", "Decompose"):
-        for k, v in eff[a].items():
-            if isinstance(v, dict):
-                out += [((a, k, kk), vv) for kk, vv in v.items()]
-            else:
-                out.append(((a, k), v))
-    out += [(("clarify_fatigue", k), v) for k, v in eff["clarify_fatigue"].items() if k != "0"]
-    for c, spec in eff["web"].items():
-        for k, v in spec.items():
-            if isinstance(v, dict):
-                out += [(("web", c, k, kk), vv) for kk, vv in v.items()]
-            else:
-                out.append((("web", c, k), v))
-    return out
-
-
-def _set(eff, path, value):
-    import copy
-    e = eff
-    for p in path[:-1]:
-        e = e[p]
-    e[path[-1]] = float(value)
-
-
-def post_action_batch(router, Q, action, d: Data):
-    """Vectorised over rows: (n, 512) cause distribution after the action (matches Router.transition)."""
-    n = Q.shape[0]
-    e = router.p.effects
-    hc = np.array(B.CONTEXT["HistoryCandidates"]["states"])[d.ctx["HistoryCandidates"]]
-    cr = np.array(B.CONTEXT["ClarifyRounds"]["states"])[d.ctx["ClarifyRounds"]]
-    sr = np.array(B.CONTEXT["SearchRounds"]["states"])[d.ctx["SearchRounds"]]
-    Qt = Q.reshape((n,) + (2,) * len(B.CAUSE_NAMES))
-    for k, v in e.get(action, {}).items():
-        c, _, cond = k.partition("@")
-        if isinstance(v, dict):
-            p = np.array([v[h] for h in hc])
-        else:
-            p = np.full(n, float(v))
-        if cond == "typed":
-            p = np.where(d.typed, p, 0.0)
-        if action == "Clarify":
-            p = p * np.array([e["clarify_fatigue"][x] for x in cr])
-        ax = 1 + B.CI[c]
-        low, high = np.take(Qt, 0, axis=ax), np.take(Qt, 1, axis=ax)
-        pb = p.reshape((n,) + (1,) * (len(B.CAUSE_NAMES) - 1))
-        Qt = np.stack([low + pb * high, (1 - pb) * high], axis=ax)
-    Q2 = Qt.reshape(n, -1)
-    # evidence causes: marginalise the old ones, draw new ones from the web tables
-    qbits = B.Z[:, [B.CI[c] for c in B.QUERY_CAUSES]]
-    qkey = (qbits * (2 ** np.arange(qbits.shape[1])[::-1])).sum(1)          # 0..63 per combination
-    Eagg = np.eye(64)[qkey]                                                  # (512, 64)
-    F = {}
-    for s in ("0", "1", "2+"):
-        f = np.ones(len(B.Z))
-        for c, spec in e["web"].items():
-            p_low = np.full(len(B.Z), 1 - spec["leak"][s])
-            for par, st in spec.items():
-                if par != "leak":
-                    p_low = p_low * np.where(B.Z[:, B.CI[par]] == 1, 1 - st, 1.0)
-            f *= np.where(B.Z[:, B.CI[c]] == 1, 1 - p_low, p_low)
-        F[s] = f
-    Fr = np.stack([F[s] for s in sr])
-    return (Q2 @ Eagg @ Eagg.T) * Fr
-
-
-def effects_loglik(P: B.Params, d: Data, Q):
-    r = B.Router(P)
-    total = 0.0
-    for ai, a in enumerate(B.ACTIONS):
-        m = d.act == ai
-        if not m.any():
-            continue
-        Qa = post_action_batch(r, Q[m], a, d.subset(np.where(m)[0]))
-        p = (Qa @ r.O)[np.arange(m.sum()), d.act_y[m]]
-        total += np.log(np.clip(p, 1e-12, None)).sum()
-    return float(total)
-
-
-def fit_effects(P: B.Params, d: Data, prior_effects, strength=10.0, verbose=True):
-    """MAP fit of the action-effect probabilities on rows where an action was actually run."""
-    from scipy.optimize import minimize
-    m = d.act >= 0
-    if m.sum() < 50:
-        if verbose:
-            print("   fewer than 50 action rows: keeping the hand-set action effects")
-        return P
-    sub = d.subset(np.where(m)[0])
-    Q, _ = _normalise(log_joint(B.Router(P), sub))         # everything known about these questions
-    flat = _flatten(prior_effects)
-    paths = [f[0] for f in flat]
-    x0 = np.array([f[1] for f in flat])
-
-    def unpack(x):
-        import copy
-        eff = copy.deepcopy(prior_effects)
-        for p, v in zip(paths, x):
-            _set(eff, p, v)
-        return eff
-
-    def nll(x):
-        Pt = B.Params(P.cause, P.symptom, P.outcome, unpack(x))
-        lp = strength * (x0 * np.log(x) + (1 - x0) * np.log(1 - x)).sum()     # Beta prior
-        return -(effects_loglik(Pt, sub, Q) + lp)
-
-    res = minimize(nll, x0, method="L-BFGS-B", bounds=[(0.01, 0.99)] * len(x0), options={"maxiter": 200})
-    if verbose:
-        print(f"   action effects: {len(x0)} parameters from {m.sum()} action rows, "
-              f"NLL {nll(x0):.1f} -> {res.fun:.1f}")
-    return B.Params(P.cause, P.symptom, P.outcome, unpack(res.x))
-
-
-# ----------------------------------------------------------------------------- 6. lambda from a target risk
+# ----------------------------------------------------------------------------- 6. lambda
 LAMBDA_GRID = tuple(np.round(np.geomspace(0.5, 20, 25), 2))
 
 
@@ -544,8 +454,8 @@ def learn(rows, target_risk=0.05, alphas=ALPHAS, restarts=4, val_share=0.2, seed
     P, restart_info = fit_with_restarts(dtr, prior, alpha, restarts, seed, verbose)
     if verbose:
         print(f"   max table distance between starts: {restart_info['max_distance_between_starts']} "
-              f"(near 0 = the data, not the start, decides)\n3. action effects:")
-    P = fit_effects(P, dtr, prior.effects, verbose=verbose)
+              f"(near 0 = the data, not the start, decides)\n"
+              f"3. action outcome tables: learned in the same EM from {len(dtr.a_row)} action results")
     lam, rc, note = choose_lambda(P, dval, target_risk)
     if verbose:
         print(f"4. lambda for at most {target_risk:.0%} wrong among served answers (validation): {lam}")
