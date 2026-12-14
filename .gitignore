@@ -17,3 +17,7 @@ kb/wiki_cache.jsonl
 # duplicates / rebuildable (see kaggle output/)
 v3/labels_v3_raw.jsonl
 title_index.tsv.gz
+
+# big label files are committed as .xz (decompress: xz -dk "kaggle output/labels_v3*.jsonl.xz")
+kaggle output/labels_v3.jsonl
+kaggle output/labels_v3_raw.jsonl
