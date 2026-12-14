@@ -1,0 +1,166 @@
+[{"stream_name":"stderr","time":6.508245758,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":6.508316255,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":6.508323745,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":6.508327747,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stderr","time":7.058030466,"data":"0.00s - Debugger warning: It seems that frozen modules are being used, which may\n"}
+,{"stream_name":"stderr","time":7.058065683,"data":"0.00s - make the debugger miss breakpoints. Please pass -Xfrozen_modules=off\n"}
+,{"stream_name":"stderr","time":7.058070975,"data":"0.00s - to python to disable frozen modules.\n"}
+,{"stream_name":"stderr","time":7.058074534,"data":"0.00s - Note: Debugging will proceed. Set PYDEVD_DISABLE_FILE_VALIDATION=1 to disable this validation.\n"}
+,{"stream_name":"stdout","time":11.745782677,"data":"continuing from the previous run: labels_fresh_raw.jsonl (1500)\n"}
+,{"stream_name":"stdout","time":12.485941164,"data":"name, memory.total [MiB]\n"}
+,{"stream_name":"stdout","time":12.485988624,"data":"Tesla T4, 15360 MiB\n"}
+,{"stream_name":"stdout","time":12.485994139,"data":"Tesla T4, 15360 MiB\n"}
+,{"stream_name":"stdout","time":12.486005661,"data":"\n"}
+,{"stream_name":"stdout","time":12.500419306,"data":"$ pip install -q bm25s==0.3.17 PyStemmer spacy rapidfuzz \u0026\u0026 python -m spacy download en_core_web_sm\n"}
+,{"stream_name":"stdout","time":24.513344983,"data":"Collecting en-core-web-sm==3.8.0\n"}
+,{"stream_name":"stdout","time":24.646440106,"data":"  Downloading en_core_web_sm-3.8.0-py3-none-any.whl (12.8 MB)\n"}
+,{"stream_name":"stdout","time":24.806138122,"data":"     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 12.8/12.8 MB 107.6 MB/s  0:00:00\n"}
+,{"stream_name":"stdout","time":26.447172217,"data":"\u001b[38;5;2m✔ Download and installation successful\u001b[0m\n"}
+,{"stream_name":"stdout","time":26.448165592,"data":"You can now load the package via spacy.load('en_core_web_sm')\n"}
+,{"stream_name":"stdout","time":26.449013784999998,"data":"\u001b[38;5;3m⚠ Restart to reload dependencies\u001b[0m\n"}
+,{"stream_name":"stdout","time":26.449765018,"data":"If you are in a Jupyter or Colab notebook, you may need to restart Python in\n"}
+,{"stream_name":"stdout","time":26.450507759,"data":"order to load all the package's dependencies. You can do this by selecting the\n"}
+,{"stream_name":"stdout","time":26.451285657,"data":"'Restart kernel' or 'Restart runtime' option.\n"}
+,{"stream_name":"stdout","time":28.691990545,"data":"$ python -c \"import bm25s, Stemmer, rapidfuzz, transformers, torch, spacy; spacy.load('en_core_web_sm'); print('imports OK', bm25s.__version__)\"\n"}
+,{"stream_name":"stdout","time":52.683134694,"data":"imports OK 0.3.17\n"}
+,{"stream_name":"stdout","time":55.882233337,"data":"$ apt-get -qq update \u0026\u0026 apt-get -qq install -y zstd pciutils \u003e /dev/null \u0026\u0026 curl -fsSL https://ollama.com/install.sh | sh\n"}
+,{"stream_name":"stdout","time":59.673512016,"data":"W: Skipping acquire of configured file 'main/source/Sources' as repository 'https://r2u.stat.illinois.edu/ubuntu noble InRelease' does not seem to provide it (sources.list entry misspelt?)\n"}
+,{"stream_name":"stdout","time":69.318579968,"data":"\u003e\u003e\u003e Installing ollama to /usr/local\n"}
+,{"stream_name":"stdout","time":69.647327641,"data":"\u003e\u003e\u003e Downloading ollama-linux-amd64.tar.zst\n"}
+,{"stream_name":"stdout","time":69.939120894,"data":"#=#=#                                                                          \n"}
+,{"stream_name":"stdout","time":70.152543386,"data":"##O#-#                                                                         \n"}
+,{"stream_name":"stdout","time":70.15353103,"data":"\n"}
+,{"stream_name":"stdout","time":70.327838434,"data":"                                                                           0.6%\n"}
+,{"stream_name":"stdout","time":70.444664241,"data":"                                                                           1.2%\n"}
+,{"stream_name":"stdout","time":70.62256673,"data":"#                                                                          1.9%\n"}
+,{"stream_name":"stdout","time":70.755864515,"data":"##                                                                         3.1%\n"}
+,{"stream_name":"stdout","time":70.893977375,"data":"###                                                                        4.4%\n"}
+,{"stream_name":"stdout","time":71.018617096,"data":"####                                                                       5.6%\n"}
+,{"stream_name":"stdout","time":71.142121741,"data":"####                                                                       6.9%\n"}
+,{"stream_name":"stdout","time":71.285219959,"data":"#####                                                                      8.1%\n"}
+,{"stream_name":"stdout","time":71.452418047,"data":"######                                                                     9.3%\n"}
+,{"stream_name":"stdout","time":71.615543147,"data":"#######                                                                   10.5%\n"}
+,{"stream_name":"stdout","time":71.717438788,"data":"########                                                                  11.7%\n"}
+,{"stream_name":"stdout","time":71.839878848,"data":"#########                                                                 13.1%\n"}
+,{"stream_name":"stdout","time":71.977078655,"data":"##########                                                                14.4%\n"}
+,{"stream_name":"stdout","time":72.078632268,"data":"###########                                                               16.2%\n"}
+,{"stream_name":"stdout","time":72.224282006,"data":"############                                                              17.5%\n"}
+,{"stream_name":"stdout","time":72.346186285,"data":"#############                                                             19.0%\n"}
+,{"stream_name":"stdout","time":72.476846743,"data":"##############                                                            20.5%\n"}
+,{"stream_name":"stdout","time":72.641330151,"data":"################                                                          22.4%\n"}
+,{"stream_name":"stdout","time":72.741982591,"data":"#################                                                         23.7%\n"}
+,{"stream_name":"stdout","time":72.84881203,"data":"#################                                                         24.5%\n"}
+,{"stream_name":"stdout","time":72.949348419,"data":"##################                                                        25.6%\n"}
+,{"stream_name":"stdout","time":73.05718091,"data":"###################                                                       26.9%\n"}
+,{"stream_name":"stdout","time":73.211753262,"data":"###################                                                       27.5%\n"}
+,{"stream_name":"stdout","time":73.323340512,"data":"####################                                                      28.7%\n"}
+,{"stream_name":"stdout","time":73.432668945,"data":"#####################                                                     29.9%\n"}
+,{"stream_name":"stdout","time":73.594493001,"data":"######################                                                    31.2%\n"}
+,{"stream_name":"stdout","time":73.702227369,"data":"#######################                                                   33.0%\n"}
+,{"stream_name":"stdout","time":73.820030773,"data":"########################                                                  34.3%\n"}
+,{"stream_name":"stdout","time":73.937915194,"data":"#########################                                                 35.5%\n"}
+,{"stream_name":"stdout","time":74.038601161,"data":"##########################                                                37.3%\n"}
+,{"stream_name":"stdout","time":74.22974442,"data":"###########################                                               38.4%\n"}
+,{"stream_name":"stdout","time":74.334648899,"data":"############################                                              39.9%\n"}
+,{"stream_name":"stdout","time":74.434383331,"data":"#############################                                             41.3%\n"}
+,{"stream_name":"stdout","time":74.54326743,"data":"##############################                                            43.0%\n"}
+,{"stream_name":"stdout","time":74.658352898,"data":"###############################                                           44.1%\n"}
+,{"stream_name":"stdout","time":74.76198079,"data":"################################                                          45.2%\n"}
+,{"stream_name":"stdout","time":74.873856759,"data":"#################################                                         46.2%\n"}
+,{"stream_name":"stdout","time":74.973395045,"data":"##################################                                        47.6%\n"}
+,{"stream_name":"stdout","time":75.073719535,"data":"###################################                                       49.2%\n"}
+,{"stream_name":"stdout","time":75.19813845,"data":"####################################                                      50.1%\n"}
+,{"stream_name":"stdout","time":75.305784091,"data":"####################################                                      51.2%\n"}
+,{"stream_name":"stdout","time":75.407515825,"data":"#####################################                                     51.8%\n"}
+,{"stream_name":"stdout","time":75.508050043,"data":"#####################################                                     52.7%\n"}
+,{"stream_name":"stdout","time":75.610562618,"data":"######################################                                    53.4%\n"}
+,{"stream_name":"stdout","time":75.712129286,"data":"#######################################                                   54.3%\n"}
+,{"stream_name":"stdout","time":75.819969286,"data":"#######################################                                   54.7%\n"}
+,{"stream_name":"stdout","time":75.928663407,"data":"#######################################                                   55.5%\n"}
+,{"stream_name":"stdout","time":76.029068218,"data":"########################################                                  56.1%\n"}
+,{"stream_name":"stdout","time":76.138810637,"data":"#########################################                                 57.4%\n"}
+,{"stream_name":"stdout","time":76.267162895,"data":"##########################################                                58.6%\n"}
+,{"stream_name":"stdout","time":76.462747509,"data":"##########################################                                59.3%\n"}
+,{"stream_name":"stdout","time":76.592189224,"data":"###########################################                               60.5%\n"}
+,{"stream_name":"stdout","time":76.694670691,"data":"############################################                              61.1%\n"}
+,{"stream_name":"stdout","time":76.830211582,"data":"############################################                              61.8%\n"}
+,{"stream_name":"stdout","time":76.983412759,"data":"#############################################                             63.0%\n"}
+,{"stream_name":"stdout","time":77.117866184,"data":"#############################################                             63.6%\n"}
+,{"stream_name":"stdout","time":77.241990003,"data":"###############################################                           65.4%\n"}
+,{"stream_name":"stdout","time":77.347140758,"data":"################################################                          66.7%\n"}
+,{"stream_name":"stdout","time":77.476206455,"data":"################################################                          68.0%\n"}
+,{"stream_name":"stdout","time":77.586291839,"data":"#################################################                         69.2%\n"}
+,{"stream_name":"stdout","time":77.764900065,"data":"##################################################                        70.5%\n"}
+,{"stream_name":"stdout","time":77.865760706,"data":"###################################################                       71.1%\n"}
+,{"stream_name":"stdout","time":77.966603769,"data":"###################################################                       72.2%\n"}
+,{"stream_name":"stdout","time":78.090218694,"data":"####################################################                      72.9%\n"}
+,{"stream_name":"stdout","time":78.187083082,"data":"#####################################################                     73.7%\n"}
+,{"stream_name":"stdout","time":78.287145405,"data":"######################################################                    75.0%\n"}
+,{"stream_name":"stdout","time":78.5538647,"data":"######################################################                    76.1%\n"}
+,{"stream_name":"stdout","time":78.668180386,"data":"#######################################################                   77.1%\n"}
+,{"stream_name":"stdout","time":78.819307043,"data":"########################################################                  78.0%\n"}
+,{"stream_name":"stdout","time":78.982085787,"data":"########################################################                  78.6%\n"}
+,{"stream_name":"stdout","time":79.101841484,"data":"#########################################################                 79.2%\n"}
+,{"stream_name":"stdout","time":79.615706437,"data":"##########################################################                81.1%\n"}
+,{"stream_name":"stdout","time":79.732171331,"data":"##########################################################                81.5%\n"}
+,{"stream_name":"stdout","time":79.832127724,"data":"###########################################################               82.9%\n"}
+,{"stream_name":"stdout","time":79.947522746,"data":"############################################################              84.2%\n"}
+,{"stream_name":"stdout","time":80.051056497,"data":"#############################################################             86.1%\n"}
+,{"stream_name":"stdout","time":80.20109134,"data":"##############################################################            87.3%\n"}
+,{"stream_name":"stdout","time":80.32588758200001,"data":"################################################################          89.2%\n"}
+,{"stream_name":"stdout","time":80.437255483,"data":"#################################################################         91.1%\n"}
+,{"stream_name":"stdout","time":80.579993458,"data":"##################################################################        91.7%\n"}
+,{"stream_name":"stdout","time":80.694676117,"data":"##################################################################        92.3%\n"}
+,{"stream_name":"stdout","time":80.864628324,"data":"###################################################################       93.6%\n"}
+,{"stream_name":"stdout","time":81.070085095,"data":"####################################################################      95.4%\n"}
+,{"stream_name":"stdout","time":81.200811708,"data":"######################################################################    97.3%\n"}
+,{"stream_name":"stdout","time":81.402968001,"data":"######################################################################    97.9%\n"}
+,{"stream_name":"stdout","time":81.528144589,"data":"#######################################################################   99.1%\n"}
+,{"stream_name":"stdout","time":81.630320824,"data":"#######################################################################   99.7%\n"}
+,{"stream_name":"stdout","time":81.630357017,"data":"######################################################################## 100.0%\n"}
+,{"stream_name":"stdout","time":81.641327367,"data":"\u003e\u003e\u003e Creating ollama user...\n"}
+,{"stream_name":"stdout","time":81.740242155,"data":"\u003e\u003e\u003e Adding ollama user to video group...\n"}
+,{"stream_name":"stdout","time":81.793005352,"data":"\u003e\u003e\u003e Adding current user to ollama group...\n"}
+,{"stream_name":"stdout","time":81.841467192,"data":"\u003e\u003e\u003e Creating ollama systemd service...\n"}
+,{"stream_name":"stdout","time":81.860455494,"data":"\u001b[1m\u001b[31mWARNING:\u001b[m systemd is not running\n"}
+,{"stream_name":"stdout","time":81.861263522,"data":"\u003e\u003e\u003e NVIDIA GPU installed.\n"}
+,{"stream_name":"stdout","time":81.862025643,"data":"\u003e\u003e\u003e The Ollama API is now available at 127.0.0.1:11434.\n"}
+,{"stream_name":"stdout","time":81.862766176,"data":"\u003e\u003e\u003e Install complete. Run \"ollama\" from the command line.\n"}
+,{"stream_name":"stdout","time":237.17553534,"data":"qwen3.5:27b ready in 144s\n"}
+,{"stream_name":"stdout","time":404.399847291,"data":":11434 qwen3.5:27b 19.4 GB, 100% in GPU memory\n"}
+,{"stream_name":"stdout","time":404.450210154,"data":"$ python grade_v3.py --raw /kaggle/working/labels_fresh_raw.jsonl --out /kaggle/working/labels_fresh.jsonl --sample /kaggle/working/judge_sample_fresh.csv --server http://127.0.0.1:11434 --judge qwen3.5:27b --budget-hours 11.19\n"}
+,{"stream_name":"stdout","time":404.656293291,"data":"1500 labelled questions, 0 already graded, 1500 to grade\n"}
+,{"stream_name":"stdout","time":674.593648755,"data":"200/1500 graded\n"}
+,{"stream_name":"stdout","time":939.89744845,"data":"400/1500 graded\n"}
+,{"stream_name":"stdout","time":1224.551866335,"data":"600/1500 graded\n"}
+,{"stream_name":"stdout","time":1510.45817687,"data":"800/1500 graded\n"}
+,{"stream_name":"stdout","time":1796.152595318,"data":"1000/1500 graded\n"}
+,{"stream_name":"stdout","time":2074.164040588,"data":"1200/1500 graded\n"}
+,{"stream_name":"stdout","time":2396.073514496,"data":"1400/1500 graded\n"}
+,{"stream_name":"stdout","time":2518.877287111,"data":"1500/1500 graded\n"}
+,{"stream_name":"stdout","time":2518.90430784,"data":"\n"}
+,{"stream_name":"stdout","time":2518.905060413,"data":"dataset        n      Serve    Rewrite     Search  Decompose    Clarify   oracle\n"}
+,{"stream_name":"stdout","time":2518.906042192,"data":"2wiki        300      22.7%      23.0%      19.7%      26.7%      22.7%    36.0%\n"}
+,{"stream_name":"stdout","time":2518.907056439,"data":"ambigqa      300      39.3%      38.0%      45.0%      37.3%      49.3%    66.3%\n"}
+,{"stream_name":"stdout","time":2518.908037092,"data":"musique      300       6.7%       9.7%       9.7%       9.3%       6.7%    16.3%\n"}
+,{"stream_name":"stdout","time":2518.90895442,"data":"popqa        300      40.0%      40.0%      43.0%      42.7%      40.0%    53.3%\n"}
+,{"stream_name":"stdout","time":2518.909997172,"data":"qrecc        300       9.7%      28.3%      29.0%      11.3%      36.0%    47.7%\n"}
+,{"stream_name":"stdout","time":2518.910716999,"data":"ALL         1500      23.7%      27.8%      29.3%      25.5%      30.9%    43.9%\n"}
+,{"stream_name":"stdout","time":2518.912030634,"data":"\n"}
+,{"stream_name":"stdout","time":2518.912924392,"data":"best single fixed action: Clarify (30.9%)\n"}
+,{"stream_name":"stdout","time":2518.913617113,"data":"best action per dataset, if the dataset were known: 32.9%  {'musique': 'Rewrite', 'popqa': 'Search', 'qrecc': 'Clarify', '2wiki': 'Decompose', 'ambigqa': 'Clarify'}\n"}
+,{"stream_name":"stdout","time":2518.914344753,"data":"the router must beat the first number, and should be compared honestly with the second\n"}
+,{"stream_name":"stdout","time":2518.91505322,"data":"how answers were graded: {'idk': 3766, 'match': 1541, 'judge': 2193}\n"}
+,{"stream_name":"stdout","time":2518.915718313,"data":"\n"}
+,{"stream_name":"stdout","time":2518.916382595,"data":"/kaggle/working/judge_sample_fresh.csv: 60 judge decisions to check by hand\n"}
+,{"stream_name":"stdout","time":2518.98153292,"data":"labelled: 1500 / 1500   errors logged: 0   graded: 1500\n"}
+,{"stream_name":"stdout","time":2518.981553998,"data":"total time 0.7 h. Outputs are in /kaggle/working (this version's Output tab).\n"}
+,{"stream_name":"stderr","time":2523.936218358,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":2523.936258603,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":2524.127048044,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":2524.127072657,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":2524.905246796,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to notebook\n"}
+,{"stream_name":"stderr","time":2524.994633461,"data":"[NbConvertApp] Writing 28814 bytes to __notebook__.ipynb\n"}
+,{"stream_name":"stderr","time":2527.418234443,"data":"[NbConvertApp] Converting notebook __notebook__.ipynb to html\n"}
+,{"stream_name":"stderr","time":2528.07113643,"data":"[NbConvertApp] Writing 330986 bytes to __results__.html\n"}
+]
