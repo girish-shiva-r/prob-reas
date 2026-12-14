@@ -193,6 +193,13 @@ OUTCOME = {
     # no evidence AND no memory -> "I don't know" (the model knows it does not know)
     "interactions": [(("EvidenceGap", "ParametricGap"), (1.6, 0.6))],
 }
+# A DIRECT edge GroundedConfidence -> Outcome (and -> every action's outcome). It is the answering model's own
+# "I don't know" probability on the RAG prompt: a reading of the answerer itself, so it acts on the outcome
+# directly, not only through EvidenceGap/ParametricGap. A development-data diagnostic found it carries more than
+# half of the outcome information the 5 binary causes lose. Every outcome table gets a leading axis for its state;
+# where it is not observed, tables are averaged over P(state | causes). Prior: no direct effect (copies).
+DIRECT = "GroundedConfidence"
+NG = len(SYMPTOMS[DIRECT]["states"])
 
 # ============================================================================
 # 4b. ACTIONS as INTERVENTIONS on the causes (a two-slice decision network)
@@ -269,10 +276,11 @@ def parents_of(node):
 # 6. PARAMETERS: every number the network uses, in one learnable object
 #    cause[c]   : (n_parent_configs,)           P(c = High | parents)
 #    symptom[s] : (n_parent_configs, n_states)  P(s | parents)
-#    outcome    : (2^5, 3)                      P(Outcome | its 5 cause parents)
+#    outcome    : (3 DIRECT, 2^5, 3)            P(Outcome | GroundedConfidence, its 5 cause parents)
 #    effects    : action effect probabilities (HANDSET_EFFECTS layout): the hand-set "an action clears causes"
 #                 model. It is only the PRIOR for action_outcome, and the model for second rounds.
-#    action_outcome[a] : (3 HistoryCandidates states, 2^5, 3)  P(Outcome after a | causes, history), learned.
+#    action_outcome[a] : (3 HistoryCandidates, 3 DIRECT, 2^5, 3)  P(Outcome after a | causes, history,
+#                 GroundedConfidence before a), learned.
 #                 Why: "an action can only clear causes" cannot express an action that HURTS (Decompose on a
 #                 simple question); with one table per action the data says what each action does.
 #    Parent configurations are in pgmpy order (first parent varies slowest).
@@ -339,6 +347,7 @@ def handset_params():
     symptom = {s: np.array([spec["cpt"][cfg] for cfg in parent_configs(s)], dtype=float)
                for s, spec in SYMPTOMS.items()}
     outcome = np.array([_outcome_logit(dict(zip(OUTCOME["parents"], cfg))) for cfg in parent_configs("Outcome")])
+    outcome = np.stack([outcome] * NG)                          # prior: GroundedConfidence has no direct effect
     import copy
     P = Params(cause, symptom, outcome, copy.deepcopy(HANDSET_EFFECTS))
     P.action_outcome = Router(P).AO               # the intervention model, written out as tables: the prior
@@ -367,7 +376,11 @@ def build_pgmpy(params=None):
         cpds.append(cpd(c, np.stack([1 - P.cause[c], P.cause[c]], 1)))
     for k, spec in CONTEXT.items():
         cpds.append(cpd(k, [spec["prior"]]))
-    cpds.append(cpd("Outcome", P.outcome))
+    model.add_edges_from((p, "Outcome") for p in [DIRECT, *OUTCOME["parents"]])
+    cpds.append(TabularCPD("Outcome", 3, P.outcome.reshape(-1, 3).T.tolist(), evidence=[DIRECT, *OUTCOME["parents"]],
+                           evidence_card=[NG] + [2] * len(OUTCOME["parents"]),
+                           state_names={"Outcome": OUTCOME_STATES, DIRECT: states_of(DIRECT),
+                                        **{p: states_of(p) for p in OUTCOME["parents"]}}))
     for s in SYMPTOMS:
         cpds.append(cpd(s, P.symptom[s]))
     model.add_cpds(*cpds)
@@ -394,6 +407,12 @@ def _pidx(node):
 PIDX = {n: _pidx(n) for n in CAUSE_NAMES + SYMPTOM_NAMES + ["Outcome"]}
 
 
+def g_of(evidence):
+    """Index of the observed GroundedConfidence state, -1 if not measured."""
+    v = evidence.get(DIRECT)
+    return SYMPTOMS[DIRECT]["states"].index(v) if v is not None else -1
+
+
 class Router:
     def __init__(self, params: Params = None, lam: float = LAMBDA):
         self.p = params or handset_params()
@@ -405,11 +424,18 @@ class Router:
             lp += np.log(np.where(Z[:, CI[c]] == 1, ph, 1 - ph))
         self.log_prior = lp
         self.log_lik = {s: np.log(self.p.symptom[s][PIDX[s]]) for s in SYMPTOM_NAMES}   # (32, k)
-        self.O = self.p.outcome[PIDX["Outcome"]]                                         # (32, 3)
+        self.O = self.p.outcome[:, PIDX["Outcome"]]                                      # (NG, 32, 3)
+        self.PG = self.p.symptom[DIRECT][PIDX[DIRECT]]                                   # (32, NG) P(g | z)
+        self.O_marg = np.einsum("zg,gzo->zo", self.PG, self.O)                           # g not observed
         self._TO = {}
-        self.AO = self.p.action_outcome or {                                             # (3 history, 32, 3)
-            a: np.stack([self._intervention_TO(a, {**DEFAULT_CONTEXT, "HistoryCandidates": h})
+        self.AO = self.p.action_outcome or {                                             # (3 history, NG, 32, 3)
+            a: np.stack([np.stack([self._intervention_TO(a, {**DEFAULT_CONTEXT, "HistoryCandidates": h})] * NG)
                          for h in CONTEXT["HistoryCandidates"]["states"]]) for a in RUN_ACTIONS}
+
+    def by_g(self, tab, g):
+        """(n, 32, 3) per-row table from tab (n, NG, 32, 3): the row's own g, or averaged over g when it is -1."""
+        own = tab[np.arange(len(g)), np.maximum(g, 0)]
+        return np.where((g >= 0)[:, None, None], own, np.einsum("zg,ngzo->nzo", self.PG, tab))
 
     # ---- posterior over causes -----------------------------------------------------------
     def log_post(self, evidence: dict):
@@ -459,39 +485,42 @@ class Router:
             f *= np.where(Z[:, CI[c]] == 1, 1 - p_low, p_low)
         return T * f[None, :]
 
-    def TO(self, action, context):
-        """(32 x 3) P(outcome after the action | cause combination now)."""
+    def TO(self, action, context, g=-1):
+        """(32 x 3) P(outcome after the action | cause combination now, GroundedConfidence g; -1 = not seen)."""
         first_round = context["ClarifyRounds"] == "0" and context["SearchRounds"] == "0"
         if action in self.AO and first_round:
-            return self.AO[action][CONTEXT["HistoryCandidates"]["states"].index(context["HistoryCandidates"])]
+            tab = self.AO[action][CONTEXT["HistoryCandidates"]["states"].index(context["HistoryCandidates"])]
+            return tab[g] if g >= 0 else np.einsum("zg,gzo->zo", self.PG, tab)
         # shortcut: second rounds use the hand-set intervention model; the labelled data has first-round actions
         # only. Upgrade: label a second Search/Clarify round and give it its own tables.
-        return self._intervention_TO(action, context)
+        return self._intervention_TO(action, context, g)
 
-    def _intervention_TO(self, action, context):
+    def _intervention_TO(self, action, context, g=-1):
+        if action == "Serve":                     # nothing changes: the measured g still holds
+            return self.O[g] if g >= 0 else self.O_marg
         key = (action, tuple(sorted(context.items())))
-        if key not in self._TO:
-            self._TO[key] = self.transition(action, context) @ self.O
+        if key not in self._TO:                   # new passages after the action: the old g no longer applies
+            self._TO[key] = self.transition(action, context) @ self.O_marg
         return self._TO[key]
 
-    def outcome(self, action, q, context):
+    def outcome(self, action, q, context, g=-1):
         if action == "Abstain":
             return np.array([0.0, 1.0, 0.0])
-        return q @ self.TO(action, context)
+        return q @ self.TO(action, context, g)
 
-    def expected_utility(self, action, q, context):
+    def expected_utility(self, action, q, context, g=-1):
         cost = ACTION_COST[action]
         if action == "Clarify":
             cost += CLARIFY_EXTRA_COST * CONTEXT["ClarifyRounds"]["states"].index(context["ClarifyRounds"])
-        return float(self.outcome(action, q, context) @ self.u) - cost
+        return float(self.outcome(action, q, context, g) @ self.u) - cost
 
     def decide(self, evidence, context=None):
         context = {**DEFAULT_CONTEXT, **(context or {})}
-        q = self.posterior(evidence)
-        eu = {a: self.expected_utility(a, q, context) for a in ACTIONS}
+        q, g = self.posterior(evidence), g_of(evidence)
+        eu = {a: self.expected_utility(a, q, context, g) for a in ACTIONS}
         best = max(eu, key=eu.get)
         return {"action": best, "eu": {k: round(v, 3) for k, v in eu.items()},
-                "p_serve": dict(zip(OUTCOME_STATES, self.outcome("Serve", q, context))),
+                "p_serve": dict(zip(OUTCOME_STATES, self.outcome("Serve", q, context, g))),
                 "causes": {c: float(q @ Z[:, CI[c]]) for c in CAUSE_NAMES}}
 
     # ---- anytime routing: is the next tier of signals worth measuring? --------------------
@@ -500,7 +529,7 @@ class Router:
         context = {**DEFAULT_CONTEXT, **(context or {})}
         rng = np.random.default_rng(seed)
         q = self.posterior(evidence)
-        best = lambda qq, ev: max(self.expected_utility(a, qq, context) for a in ACTIONS)
+        best = lambda qq, ev: max(self.expected_utility(a, qq, context, g_of(ev)) for a in ACTIONS)
         now = best(q, evidence)
         new = [s for s in TIERS[tier] if s not in evidence and s in self.log_lik]
         after = []
@@ -516,7 +545,7 @@ class Router:
     def after_answer(self, evidence, grounding, context=None):
         context = {**DEFAULT_CONTEXT, **(context or {})}
         q = self.posterior(evidence)
-        prior_o = self.outcome("Serve", q, context)
+        prior_o = self.outcome("Serve", q, context, g_of(evidence))
         g = self.p.symptom["AnswerGrounding"]
         lik = g[:, SYMPTOMS["AnswerGrounding"]["states"].index(grounding)]
         post_o = prior_o * lik / (prior_o * lik).sum()
@@ -556,25 +585,26 @@ def sample(params: Params, n: int, seed=0, missing=None, label_rate=0.0, action_
     rows = []
     for k in range(n):
         z = zi[k]
-        sym = {}
-        for s in SYMPTOM_NAMES:
-            if rng.random() < missing.get(SYMPTOMS[s]["tier"], 0.0):
-                continue
+        sym, drawn = {}, {}
+        for s in SYMPTOM_NAMES:                 # drawn even when hidden: the outcome depends on GroundedConfidence
             p = params.symptom[s][PIDX[s][z]]
-            sym[s] = SYMPTOMS[s]["states"][rng.choice(len(p), p=p)]
+            drawn[s] = rng.choice(len(p), p=p)
+            if rng.random() >= missing.get(SYMPTOMS[s]["tier"], 0.0):
+                sym[s] = SYMPTOMS[s]["states"][drawn[s]]
+        g = drawn[DIRECT]
         labels = {}
         for c in CAUSE_NAMES:
             if rng.random() < (label_rate.get(c, 0.0) if isinstance(label_rate, dict) else label_rate):
                 v = int(zz[k, CI[c]])
                 labels[c] = 1 - v if rng.random() < label_noise else v
         ctx = {kk: CONTEXT[kk]["states"][rng.choice(3, p=CONTEXT[kk]["prior"])] for kk in CONTEXT}
-        out = int(rng.choice(3, p=r.O[z]))
+        out = int(rng.choice(3, p=r.O[g, z]))
         row = {"symptoms": sym, "labels": labels, "outcome": out, "context": ctx, "z": int(z)}
         if rng.random() < action_rate:
             row["actions"] = []
             ctx0 = {**ctx, "ClarifyRounds": "0", "SearchRounds": "0"}
             for a in RUN_ACTIONS:
-                row["actions"].append((a, int(rng.choice(3, p=r.TO(a, ctx0)[z]))))
+                row["actions"].append((a, int(rng.choice(3, p=r.TO(a, ctx0, g)[z]))))
         rows.append(row)
     return rows
 

@@ -220,13 +220,16 @@ def log_joint(router, d: Data, use_labels=True, use_outcome=True):
                 agree = B.Z[None, :, B.CI[c]] == l[m][:, None]
                 lp[m] += np.log(np.where(agree, 1 - LABEL_NOISE, LABEL_NOISE))
     if use_outcome:
+        G = d.X[B.DIRECT]
         m = d.Y >= 0
         if m.any():
-            lp[m] += np.log(router.O.T[d.Y[m]])
+            per = router.by_g(np.broadcast_to(router.O, (m.sum(),) + router.O.shape), G[m])
+            lp[m] += np.log(per[np.arange(m.sum()), :, d.Y[m]])
         for a, tab in router.AO.items():                   # each row has at most one result per action
             m = d.a_act == B.ACTIONS.index(a)
             if m.any():
-                lp[d.a_row[m]] += np.log(tab[d.a_h[m], :, d.a_y[m]])
+                per = router.by_g(tab[d.a_h[m]], G[d.a_row[m]])
+                lp[d.a_row[m]] += np.log(per[np.arange(m.sum()), :, d.a_y[m]])
     return lp
 
 
@@ -272,22 +275,28 @@ def m_step(q, d: Data, prior: B.Params, alpha, effects):
         symptom[s] = np.clip(_map(counts, prior.symptom[s], alpha), 1e-4, None)
         symptom[s] /= symptom[s].sum(1, keepdims=True)
     symptom["AnswerGrounding"] = prior.symptom["AnswerGrounding"].copy()
-    m = d.Y >= 0
-    counts = np.zeros_like(prior.outcome)
-    if m.any():
-        per_z = np.eye(3)[d.Y[m]].T @ q[m]
-        for st in range(3):
-            counts[:, st] = np.bincount(B.PIDX["Outcome"], weights=per_z[st], minlength=len(prior.outcome))
-    outcome = np.clip(_map(counts, prior.outcome, alpha), 1e-4, None)
-    outcome /= outcome.sum(1, keepdims=True)
+    # shortcut: rows without GroundedConfidence do not update the outcome tables (exact EM would spread them over
+    # P(g | causes)); real rows always have it, synthetic ones only lack it when tier 2 is hidden.
+    G = d.X[B.DIRECT]
+    counts = np.zeros_like(prior.outcome)                         # (NG, 2^causes, 3)
+    for g in range(B.NG):
+        m = (d.Y >= 0) & (G == g)
+        if m.any():
+            per_z = np.eye(3)[d.Y[m]].T @ q[m]
+            for st in range(3):
+                counts[g, :, st] = np.bincount(B.PIDX["Outcome"], weights=per_z[st], minlength=counts.shape[1])
+    outcome = np.clip(_map(counts.reshape(-1, 3), prior.outcome.reshape(-1, 3), alpha), 1e-4, None)
+    outcome = (outcome / outcome.sum(1, keepdims=True)).reshape(prior.outcome.shape)
     action_outcome = {}
-    for a, pr in prior.action_outcome.items():
+    a_g = G[d.a_row]
+    for a, pr in prior.action_outcome.items():                    # (history, NG, 2^causes, 3)
         tab = np.empty_like(pr)
-        for h in range(len(pr)):
-            m = (d.a_act == B.ACTIONS.index(a)) & (d.a_h == h)
-            counts = _outcome_counts(q[d.a_row[m]], d.a_y[m]) if m.any() else np.zeros_like(pr[h])
-            tab[h] = np.clip(_map(counts, pr[h], alpha), 1e-4, None)
-        action_outcome[a] = tab / tab.sum(2, keepdims=True)
+        for h in range(pr.shape[0]):
+            for g in range(B.NG):
+                m = (d.a_act == B.ACTIONS.index(a)) & (d.a_h == h) & (a_g == g)
+                counts = _outcome_counts(q[d.a_row[m]], d.a_y[m]) if m.any() else np.zeros_like(pr[h, g])
+                tab[h, g] = np.clip(_map(counts, pr[h, g], alpha), 1e-4, None)
+        action_outcome[a] = tab / tab.sum(-1, keepdims=True)
     return B.Params(cause, symptom, outcome, effects, action_outcome)
 
 
@@ -327,9 +336,8 @@ def random_init(prior: B.Params, rng, concentration=None):
     cause = {c: np.clip(np.array([draw(np.array([1 - p, p]))[1] for p in v]), 0.02, 0.98)
              for c, v in prior.cause.items()}
     symptom = {s: np.array([draw(row) for row in v]) for s, v in prior.symptom.items()}
-    outcome = np.array([draw(row) for row in prior.outcome])
-    action_outcome = {a: np.array([[draw(row) for row in tab_h] for tab_h in v])
-                      for a, v in prior.action_outcome.items()}
+    outcome = np.apply_along_axis(draw, -1, prior.outcome)
+    action_outcome = {a: np.apply_along_axis(draw, -1, v) for a, v in prior.action_outcome.items()}
     return B.Params(cause, symptom, outcome, prior.effects, action_outcome)
 
 
@@ -364,7 +372,8 @@ def predict_outcome(P: B.Params, d: Data):
     """P(Serve outcome | symptoms only) - what the router knows at decision time."""
     r = B.Router(P)
     q, _ = _normalise(log_joint(r, d, use_labels=False, use_outcome=False))
-    return q @ r.O
+    per = r.by_g(np.broadcast_to(r.O, (d.n,) + r.O.shape), d.X[B.DIRECT])
+    return np.einsum("nz,nzo->no", q, per)
 
 
 def outcome_logloss(P, d):

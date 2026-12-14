@@ -85,13 +85,13 @@ def router_probs(P, d):
     r = B.Router(P)
     q, _ = L._normalise(L.log_joint(r, d, use_labels=False, use_outcome=False))
     PO = np.zeros((d.n, len(ACTS), 3))
-    combos = np.stack([d.ctx[k] for k in B.CONTEXT], 1)
+    combos = np.stack([d.ctx[k] for k in B.CONTEXT] + [d.X[B.DIRECT]], 1)
     for combo in np.unique(combos, axis=0):
         m = (combos == combo).all(1)
         ctx = {k: B.CONTEXT[k]["states"][v] for k, v in zip(B.CONTEXT, combo)}
         assert ctx["ClarifyRounds"] == "0", "extra clarify cost not modelled here"
         for j, a in enumerate(ACTS):
-            PO[m, j] = q[m] @ r.TO(a, ctx) if a != "Abstain" else [0.0, 1.0, 0.0]
+            PO[m, j] = q[m] @ r.TO(a, ctx, combo[-1]) if a != "Abstain" else [0.0, 1.0, 0.0]
     return PO, q
 
 
