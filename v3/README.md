@@ -97,6 +97,11 @@ sub-question with them. Labelling had 0 errors. Output: `confirm_results.txt`.
 * On the fresh grading sample the judge agreed with a hand check on 56/60. All 4 misses were over-strict.
   See `grading_check.md`.
 
+**After confirmation:** two development experiments (an answer check before trusting, and a direct
+GroundedConfidence → Outcome edge) did not improve decisions. They are on the `dev-experiments` branch
+(`v3/experiments/README.md`). The likely limit is the naive-Bayes assumption: correlated signals are counted
+twice, which makes the router overconfident. The code exactly as tested is tag `v3-confirmed`.
+
 ## Results (7,920 graded questions, `eval_v3.py`, `eval_results.txt`)
 
 Scored on unseen questions only (grouped 5-fold CV, 3 fold seeds; differences are mean over seeds, CIs are group
